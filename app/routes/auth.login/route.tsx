@@ -28,21 +28,30 @@ export default function Auth() {
 
   return (
     <AppProvider embedded={false}>
-      <s-page>
-        <Form method="post">
-        <s-section heading="Log in">
-          <s-text-field
-            name="shop"
-            label="Shop domain"
-            details="example.myshopify.com"
-            value={shop}
-            onChange={(e) => setShop(e.currentTarget.value)}
-            autocomplete="on"
-            error={errors.shop}
-          ></s-text-field>
-          <s-button type="submit">Log in</s-button>
+      <s-page heading="Log in" inlineSize="small">
+        <s-section>
+          <Form method="post">
+            <s-stack gap="base">
+              <s-text-field
+                name="shop"
+                label="Shop domain"
+                details="example.myshopify.com"
+                value={shop}
+                error={errors.shop}
+                autocomplete="on"
+                onInput={(event) => {
+                  const target = event.currentTarget as HTMLElement & {
+                    value?: string;
+                  };
+                  setShop(target.value ?? "");
+                }}
+              />
+              <s-button variant="primary" type="submit">
+                Log in
+              </s-button>
+            </s-stack>
+          </Form>
         </s-section>
-        </Form>
       </s-page>
     </AppProvider>
   );

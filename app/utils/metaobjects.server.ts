@@ -1,0 +1,297 @@
+import type { AdminApiContext } from "@shopify/shopify-app-react-router/server";
+import type { Translator } from "../i18n/types";
+import type { ContentTypeConfig } from "../models/content-types.server";
+import { slugifyHandle } from "../models/content-types.server";
+import { toRichTextFieldValue } from "./rich-text.shared";
+
+export interface MetaobjectEntry {
+  id: string;
+  handle: string;
+  updatedAt: string;
+  fields: Record<string, string>;
+}
+
+interface GraphqlField {
+  key: string;
+  value: string | null;
+  jsonValue: unknown;
+}
+
+interface GraphqlMetaobjectNode {
+  id: string;
+  handle: string;
+  updatedAt: string;
+  fields: GraphqlField[];
+}
+
+function fieldValue(field: GraphqlField): string {
+  if (field.value != null && field.value !== "") {
+    return field.value;
+  }
+
+  if (field.jsonValue == null) {
+    return "";
+  }
+
+  if (typeof field.jsonValue === "string") {
+    return field.jsonValue;
+  }
+
+  return JSON.stringify(field.jsonValue);
+}
+
+function normalizeMetaobject(node: GraphqlMetaobjectNode): MetaobjectEntry {
+  const fields: Record<string, string> = {};
+
+  for (const field of node.fields) {
+    fields[field.key] = fieldValue(field);
+  }
+
+  return {
+    id: node.id,
+    handle: node.handle,
+    updatedAt: node.updatedAt,
+    fields,
+  };
+}
+
+function buildFieldInputs(
+  config: ContentTypeConfig,
+  formData: FormData,
+  t: Translator,
+): Array<{ key: string; value: string }> {
+  const fields: Array<{ key: string; value: string }> = [];
+
+  for (const field of config.fields) {
+    if (field.inputType === "boolean") {
+      fields.push({
+        key: field.key,
+        value: formData.get(field.key) === "on" ? "true" : "false",
+      });
+      continue;
+    }
+
+    const rawValue = formData.get(field.key);
+    let value = typeof rawValue === "string" ? rawValue.trim() : "";
+
+    if (field.inputType === "richtext" && value) {
+      value = toRichTextFieldValue(value);
+    }
+
+    if (field.required && !value) {
+      throw new Error(t("messages.fieldRequired", { label: field.label }));
+    }
+
+    fields.push({ key: field.key, value });
+  }
+
+  return fields;
+}
+
+function buildHandle(config: ContentTypeConfig, formData: FormData): string {
+  const explicitHandle = formData.get("handle");
+  if (typeof explicitHandle === "string" && explicitHandle.trim()) {
+    return slugifyHandle(explicitHandle);
+  }
+
+  const titleField = config.fields.find((field) =>
+    ["question", "title"].includes(field.key),
+  );
+  const titleValue = titleField
+    ? String(formData.get(titleField.key) ?? "")
+    : "";
+  const base = slugifyHandle(titleValue || config.key);
+  const suffix = Date.now().toString(36);
+
+  return `${base}-${suffix}`;
+}
+
+export async function listMetaobjects(
+  admin: AdminApiContext,
+  config: ContentTypeConfig,
+): Promise<MetaobjectEntry[]> {
+  const response = await admin.graphql(
+    `#graphql
+      query SupportCenterListMetaobjects($type: String!) {
+        metaobjects(type: $type, first: 100, reverse: true) {
+          nodes {
+            id
+            handle
+            updatedAt
+            fields {
+              key
+              value
+              jsonValue
+            }
+          }
+        }
+      }`,
+    {
+      variables: {
+        type: config.metaobjectType,
+      },
+    },
+  );
+
+  const json = await response.json();
+  const nodes = (json.data?.metaobjects?.nodes ??
+    []) as GraphqlMetaobjectNode[];
+
+  return nodes
+    .map(normalizeMetaobject)
+    .sort((a, b) => {
+      const orderA = Number(a.fields.sort_order || 0);
+      const orderB = Number(b.fields.sort_order || 0);
+
+      if (orderA !== orderB) {
+        return orderA - orderB;
+      }
+
+      return a.handle.localeCompare(b.handle);
+    });
+}
+
+export async function createMetaobject(
+  admin: AdminApiContext,
+  config: ContentTypeConfig,
+  formData: FormData,
+  t: Translator,
+): Promise<MetaobjectEntry> {
+  const fields = buildFieldInputs(config, formData, t);
+  const handle = buildHandle(config, formData);
+
+  const response = await admin.graphql(
+    `#graphql
+      mutation SupportCenterCreateMetaobject($metaobject: MetaobjectCreateInput!) {
+        metaobjectCreate(metaobject: $metaobject) {
+          metaobject {
+            id
+            handle
+            updatedAt
+            fields {
+              key
+              value
+              jsonValue
+            }
+          }
+          userErrors {
+            field
+            message
+          }
+        }
+      }`,
+    {
+      variables: {
+        metaobject: {
+          type: config.metaobjectType,
+          handle,
+          fields,
+        },
+      },
+    },
+  );
+
+  const json = await response.json();
+  const userErrors = json.data?.metaobjectCreate?.userErrors ?? [];
+
+  if (userErrors.length > 0) {
+    throw new Error(userErrors.map((error: { message: string }) => error.message).join(", "));
+  }
+
+  const node = json.data?.metaobjectCreate?.metaobject as GraphqlMetaobjectNode;
+  return normalizeMetaobject(node);
+}
+
+export async function updateMetaobject(
+  admin: AdminApiContext,
+  config: ContentTypeConfig,
+  formData: FormData,
+  t: Translator,
+): Promise<MetaobjectEntry> {
+  const id = String(formData.get("id") ?? "");
+  if (!id) {
+    throw new Error(t("messages.missingEntryId"));
+  }
+
+  const fields = buildFieldInputs(config, formData, t);
+
+  const response = await admin.graphql(
+    `#graphql
+      mutation SupportCenterUpdateMetaobject($id: ID!, $metaobject: MetaobjectUpdateInput!) {
+        metaobjectUpdate(id: $id, metaobject: $metaobject) {
+          metaobject {
+            id
+            handle
+            updatedAt
+            fields {
+              key
+              value
+              jsonValue
+            }
+          }
+          userErrors {
+            field
+            message
+          }
+        }
+      }`,
+    {
+      variables: {
+        id,
+        metaobject: { fields },
+      },
+    },
+  );
+
+  const json = await response.json();
+  const userErrors = json.data?.metaobjectUpdate?.userErrors ?? [];
+
+  if (userErrors.length > 0) {
+    throw new Error(userErrors.map((error: { message: string }) => error.message).join(", "));
+  }
+
+  const node = json.data?.metaobjectUpdate?.metaobject as GraphqlMetaobjectNode;
+  return normalizeMetaobject(node);
+}
+
+export async function deleteMetaobject(
+  admin: AdminApiContext,
+  formData: FormData,
+  t: Translator,
+): Promise<void> {
+  const id = String(formData.get("id") ?? "");
+  if (!id) {
+    throw new Error(t("messages.missingEntryId"));
+  }
+
+  const response = await admin.graphql(
+    `#graphql
+      mutation SupportCenterDeleteMetaobject($id: ID!) {
+        metaobjectDelete(id: $id) {
+          deletedId
+          userErrors {
+            field
+            message
+          }
+        }
+      }`,
+    {
+      variables: { id },
+    },
+  );
+
+  const json = await response.json();
+  const userErrors = json.data?.metaobjectDelete?.userErrors ?? [];
+
+  if (userErrors.length > 0) {
+    throw new Error(userErrors.map((error: { message: string }) => error.message).join(", "));
+  }
+}
+
+export async function countMetaobjectsByType(
+  admin: AdminApiContext,
+  config: ContentTypeConfig,
+): Promise<number> {
+  const entries = await listMetaobjects(admin, config);
+  return entries.length;
+}

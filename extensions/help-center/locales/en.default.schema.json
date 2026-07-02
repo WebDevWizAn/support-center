@@ -1,0 +1,94 @@
+{
+  "help_center": {
+    "name": "Help Center",
+    "settings": {
+      "heading": {
+        "label": "Heading",
+        "default": "Help Center"
+      },
+      "subheading": {
+        "label": "Subheading",
+        "default": "Solve a problem, read expert tips & guides, and get faster support."
+      },
+      "product_support_heading": {
+        "label": "Product support heading",
+        "default": "Product Support"
+      },
+      "search_placeholder": {
+        "label": "Search placeholder",
+        "default": "Search for support"
+      },
+      "empty_text": {
+        "label": "Empty state text",
+        "default": "No matching content found."
+      },
+      "no_products_text": {
+        "label": "No products text",
+        "default": "No support products found."
+      },
+      "products_header": {
+        "content": "Products"
+      },
+      "products": {
+        "label": "Support products"
+      },
+      "products_info": {
+        "content": "Choose which products appear on the support home page. Leave empty to show all products that have linked support content."
+      },
+      "colors_header": {
+        "content": "Colors"
+      },
+      "color_background": {
+        "label": "Background"
+      },
+      "color_hero_background": {
+        "label": "Hero background"
+      },
+      "color_text": {
+        "label": "Text"
+      },
+      "color_muted": {
+        "label": "Muted text"
+      },
+      "color_accent": {
+        "label": "Accent"
+      },
+      "color_accent_text": {
+        "label": "Accent text"
+      },
+      "color_search_button": {
+        "label": "Search button"
+      },
+      "color_card_background": {
+        "label": "Card background"
+      },
+      "color_border": {
+        "label": "Border"
+      },
+      "color_input_background": {
+        "label": "Input background"
+      },
+      "content_header": {
+        "content": "Content"
+      },
+      "show_faq": {
+        "label": "Show FAQ"
+      },
+      "show_videos": {
+        "label": "Show Video Tutorials"
+      },
+      "show_tutorials": {
+        "label": "Show Tutorials"
+      },
+      "show_troubleshooting": {
+        "label": "Show Troubleshooting"
+      },
+      "show_manuals": {
+        "label": "Show Manuals"
+      },
+      "show_firmware": {
+        "label": "Show Firmware"
+      }
+    }
+  }
+}

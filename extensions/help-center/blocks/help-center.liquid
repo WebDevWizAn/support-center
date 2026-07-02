@@ -1,0 +1,228 @@
+{%- liquid
+  assign has_configured_products = false
+  if block.settings.products.count > 0
+    assign has_configured_products = true
+  endif
+-%}
+
+{%- capture help_center_products_json -%}
+[
+{%- assign first_product = true -%}
+{%- if has_configured_products -%}
+  {%- for product in block.settings.products -%}
+    {%- if product != blank -%}
+      {%- unless first_product -%},{%- endunless -%}
+      {%- assign first_product = false -%}
+      {
+        "handle": {{ product.handle | json }},
+        "title": {{ product.title | json }},
+        "imageUrl": {% if product.featured_image %}{{ product.featured_image | image_url: width: 600 | json }}{% else %}""{% endif %},
+        "url": {{ product.url | json }}
+      }
+    {%- endif -%}
+  {%- endfor -%}
+{%- else -%}
+  {%- for product in collections.all.products limit: 250 -%}
+    {%- unless first_product -%},{%- endunless -%}
+    {%- assign first_product = false -%}
+    {
+      "handle": {{ product.handle | json }},
+      "title": {{ product.title | json }},
+      "imageUrl": {% if product.featured_image %}{{ product.featured_image | image_url: width: 600 | json }}{% else %}""{% endif %},
+      "url": {{ product.url | json }}
+    }
+  {%- endfor -%}
+{%- endif -%}
+]
+{%- endcapture -%}
+
+{% render 'help-center-app',
+  heading: block.settings.heading,
+  subheading: block.settings.subheading,
+  product_support_heading: block.settings.product_support_heading,
+  search_placeholder: block.settings.search_placeholder,
+  empty_text: block.settings.empty_text,
+  no_products_text: block.settings.no_products_text,
+  show_faq: block.settings.show_faq,
+  show_videos: block.settings.show_videos,
+  show_tutorials: block.settings.show_tutorials,
+  show_troubleshooting: block.settings.show_troubleshooting,
+  show_manuals: block.settings.show_manuals,
+  show_firmware: block.settings.show_firmware,
+  default_tab: 'all',
+  color_background: block.settings.color_background,
+  color_text: block.settings.color_text,
+  color_muted: block.settings.color_muted,
+  color_accent: block.settings.color_accent,
+  color_accent_text: block.settings.color_accent_text,
+  color_card_background: block.settings.color_card_background,
+  color_border: block.settings.color_border,
+  color_input_background: block.settings.color_input_background,
+  color_hero_background: block.settings.color_hero_background,
+  color_search_button: block.settings.color_search_button,
+  has_configured_products: has_configured_products,
+  products_json: help_center_products_json
+%}
+
+{% schema %}
+{
+  "name": "t:help_center.name",
+  "target": "section",
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "t:help_center.settings.heading.label",
+      "default": "Help Center"
+    },
+    {
+      "type": "text",
+      "id": "subheading",
+      "label": "t:help_center.settings.subheading.label",
+      "default": "Solve a problem, read expert tips & guides, and get faster support."
+    },
+    {
+      "type": "text",
+      "id": "product_support_heading",
+      "label": "t:help_center.settings.product_support_heading.label",
+      "default": "Product Support"
+    },
+    {
+      "type": "text",
+      "id": "search_placeholder",
+      "label": "t:help_center.settings.search_placeholder.label",
+      "default": "Search for support"
+    },
+    {
+      "type": "text",
+      "id": "empty_text",
+      "label": "t:help_center.settings.empty_text.label",
+      "default": "No matching content found."
+    },
+    {
+      "type": "text",
+      "id": "no_products_text",
+      "label": "t:help_center.settings.no_products_text.label",
+      "default": "No support products found."
+    },
+    {
+      "type": "header",
+      "content": "t:help_center.settings.colors_header.content"
+    },
+    {
+      "type": "color",
+      "id": "color_background",
+      "label": "t:help_center.settings.color_background.label",
+      "default": "#ffffff"
+    },
+    {
+      "type": "color",
+      "id": "color_hero_background",
+      "label": "t:help_center.settings.color_hero_background.label",
+      "default": "#fbfbfd"
+    },
+    {
+      "type": "color",
+      "id": "color_text",
+      "label": "t:help_center.settings.color_text.label",
+      "default": "#1d1d1f"
+    },
+    {
+      "type": "color",
+      "id": "color_muted",
+      "label": "t:help_center.settings.color_muted.label",
+      "default": "#86868b"
+    },
+    {
+      "type": "color",
+      "id": "color_accent",
+      "label": "t:help_center.settings.color_accent.label",
+      "default": "#121212"
+    },
+    {
+      "type": "color",
+      "id": "color_accent_text",
+      "label": "t:help_center.settings.color_accent_text.label",
+      "default": "#ffffff"
+    },
+    {
+      "type": "color",
+      "id": "color_search_button",
+      "label": "t:help_center.settings.color_search_button.label",
+      "default": "#32c9b7"
+    },
+    {
+      "type": "color",
+      "id": "color_card_background",
+      "label": "t:help_center.settings.color_card_background.label",
+      "default": "#ffffff"
+    },
+    {
+      "type": "color",
+      "id": "color_border",
+      "label": "t:help_center.settings.color_border.label",
+      "default": "#f2f2f2"
+    },
+    {
+      "type": "color",
+      "id": "color_input_background",
+      "label": "t:help_center.settings.color_input_background.label",
+      "default": "#ffffff"
+    },
+    {
+      "type": "header",
+      "content": "t:help_center.settings.products_header.content"
+    },
+    {
+      "type": "product_list",
+      "id": "products",
+      "label": "t:help_center.settings.products.label",
+      "limit": 50
+    },
+    {
+      "type": "paragraph",
+      "content": "t:help_center.settings.products_info.content"
+    },
+    {
+      "type": "header",
+      "content": "t:help_center.settings.content_header.content"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_faq",
+      "label": "t:help_center.settings.show_faq.label",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_videos",
+      "label": "t:help_center.settings.show_videos.label",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_tutorials",
+      "label": "t:help_center.settings.show_tutorials.label",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_troubleshooting",
+      "label": "t:help_center.settings.show_troubleshooting.label",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_manuals",
+      "label": "t:help_center.settings.show_manuals.label",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_firmware",
+      "label": "t:help_center.settings.show_firmware.label",
+      "default": true
+    }
+  ]
+}
+{% endschema %}

@@ -1,0 +1,16 @@
+{%- liquid
+  assign product_search_text = ''
+  assign product_handles = handles | split: ','
+-%}
+{%- for product_handle in product_handles -%}
+  {%- assign product_handle = product_handle | strip -%}
+  {%- if product_handle != blank -%}
+    {%- assign linked_product = all_products[product_handle] -%}
+    {%- if linked_product -%}
+      {%- assign product_search_text = product_search_text | append: linked_product.title | append: ' ' -%}
+    {%- else -%}
+      {%- assign product_search_text = product_search_text | append: product_handle | append: ' ' -%}
+    {%- endif -%}
+  {%- endif -%}
+{%- endfor -%}
+{{- product_search_text | strip -}}

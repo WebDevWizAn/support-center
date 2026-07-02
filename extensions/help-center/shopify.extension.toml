@@ -1,0 +1,10 @@
+api_version = "2025-10"
+
+[[extensions]]
+name = "Help Center"
+handle = "help-center"
+type = "theme"
+uid = "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+
+[extensions.capabilities]
+block_progress = true

@@ -1,0 +1,339 @@
+{{ 'help-center.css' | asset_url | stylesheet_tag }}
+<script src="{{ 'help-center-category-icons.js' | asset_url }}" defer></script>
+<script src="{{ 'help-center.js' | asset_url }}" defer></script>
+
+{% liquid
+  assign heading = heading | default: ''
+  if heading == blank
+    assign heading = 'help_center.default_heading' | t
+  endif
+
+  assign subheading = subheading | default: ''
+  if subheading == blank
+    assign subheading = 'help_center.default_subheading' | t
+  endif
+
+  assign product_support_heading = product_support_heading | default: ''
+  if product_support_heading == blank
+    assign product_support_heading = 'help_center.default_product_support_heading' | t
+  endif
+
+  assign search_placeholder = search_placeholder | default: ''
+  if search_placeholder == blank
+    assign search_placeholder = 'help_center.default_search_placeholder' | t
+  endif
+
+  assign empty_text = empty_text | default: ''
+  if empty_text == blank
+    assign empty_text = 'help_center.default_empty_text' | t
+  endif
+
+  assign no_products_text = no_products_text | default: ''
+  if no_products_text == blank
+    assign no_products_text = 'help_center.no_support_products' | t
+  endif
+
+  assign show_faq = show_faq | default: true
+  assign show_videos = show_videos | default: true
+  assign show_tutorials = show_tutorials | default: true
+  assign show_troubleshooting = show_troubleshooting | default: true
+  assign show_manuals = show_manuals | default: true
+  assign show_firmware = show_firmware | default: true
+  assign default_tab = default_tab | default: 'all'
+
+  assign has_configured_products = has_configured_products | default: false
+  assign products_json = products_json | default: '[]'
+
+  assign color_background = color_background | default: '#ffffff'
+  assign color_text = color_text | default: '#1d1d1f'
+  assign color_muted = color_muted | default: '#86868b'
+  assign color_accent = color_accent | default: '#121212'
+  assign color_accent_text = color_accent_text | default: '#ffffff'
+  assign color_card_background = color_card_background | default: '#ffffff'
+  assign color_border = color_border | default: '#f2f2f2'
+  assign color_input_background = color_input_background | default: '#ffffff'
+  assign color_hero_background = color_hero_background | default: '#fbfbfd'
+  assign color_search_button = color_search_button | default: '#32c9b7'
+
+  assign faq_entries = shop.metaobjects['$app:faq'].values
+  assign video_entries = shop.metaobjects['$app:video_tutorial'].values
+  assign tutorial_entries = shop.metaobjects['$app:tutorial'].values
+  assign troubleshooting_entries = shop.metaobjects['$app:troubleshooting'].values
+  assign manual_entries = shop.metaobjects['$app:manual'].values
+  assign firmware_entries = shop.metaobjects['$app:firmware'].values
+%}
+
+<div
+  class="help-center"
+  data-help-center-root
+  data-default-tab="{{ default_tab }}"
+  data-search-placeholder="{{ search_placeholder | escape }}"
+  data-empty-text="{{ empty_text | escape }}"
+  data-no-products-text="{{ no_products_text | escape }}"
+  data-show-faq="{{ show_faq }}"
+  data-show-videos="{{ show_videos }}"
+  data-show-tutorials="{{ show_tutorials }}"
+  data-show-troubleshooting="{{ show_troubleshooting }}"
+  data-show-manuals="{{ show_manuals }}"
+  data-show-firmware="{{ show_firmware }}"
+  data-configured-products-only="{% if has_configured_products %}true{% else %}false{% endif %}"
+  style="
+    --hc-bg: {{ color_background }};
+    --hc-text: {{ color_text }};
+    --hc-muted: {{ color_muted }};
+    --hc-accent: {{ color_accent }};
+    --hc-accent-text: {{ color_accent_text }};
+    --hc-card-bg: {{ color_card_background }};
+    --hc-border: {{ color_border }};
+    --hc-input-bg: {{ color_input_background }};
+    --hc-hero-bg: {{ color_hero_background }};
+    --hc-search-btn: {{ color_search_button }};
+  "
+>
+  <div class="help-center__inner">
+    <div class="help-center__view help-center__view--home" data-help-view-home>
+      <section class="help-center__hero">
+        {% if heading != blank %}
+          <h1 class="help-center__heading">{{ heading }}</h1>
+        {% endif %}
+        {% if subheading != blank %}
+          <p class="help-center__subheading">{{ subheading }}</p>
+        {% endif %}
+        <div class="help-center__search-wrap">
+          <input
+            class="help-center__search help-center__search--hero"
+            type="search"
+            data-help-search-hero
+            placeholder="{{ search_placeholder | escape }}"
+            aria-label="{{ search_placeholder | escape }}"
+          >
+          <button
+            class="help-center__search-btn"
+            type="button"
+            data-help-search-submit
+            aria-label="{{ 'help_center.search_label' | t }}"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </button>
+        </div>
+      </section>
+
+      <section class="help-center__products">
+        <h2 class="help-center__products-heading">{{ product_support_heading }}</h2>
+        <div class="help-center__product-grid" data-help-product-grid></div>
+        <p class="help-center__empty help-center__empty--products" data-help-products-empty hidden>
+          {{ no_products_text }}
+        </p>
+      </section>
+    </div>
+
+    <div class="help-center__view help-center__view--detail" data-help-view-detail hidden>
+      <div class="help-center__detail-top">
+        <nav class="help-center__breadcrumb" aria-label="{{ 'help_center.breadcrumb_label' | t }}">
+          <button class="help-center__breadcrumb-link" type="button" data-help-back>
+            {{ 'help_center.breadcrumb_support' | t }}
+          </button>
+          <span class="help-center__breadcrumb-sep" aria-hidden="true">&gt;</span>
+          <button class="help-center__breadcrumb-link" type="button" data-help-back>
+            {{ 'help_center.breadcrumb_product_support' | t }}
+          </button>
+          <span class="help-center__breadcrumb-sep help-center__breadcrumb-sep--product" aria-hidden="true">&gt;</span>
+          <span class="help-center__breadcrumb-current" data-help-breadcrumb-product></span>
+        </nav>
+
+        <div class="help-center__search-wrap help-center__search-wrap--compact">
+          <input
+            class="help-center__search help-center__search--detail"
+            type="search"
+            data-help-search-detail
+            placeholder="{{ search_placeholder | escape }}"
+            aria-label="{{ search_placeholder | escape }}"
+          >
+          <button
+            class="help-center__search-icon-btn"
+            type="button"
+            data-help-search-detail-submit
+            aria-label="{{ 'help_center.search_label' | t }}"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="help-center__detail-product" data-help-product-panel>
+        <nav class="help-center__category-nav" data-help-category-nav aria-label="{{ 'help_center.category_nav_label' | t }}"></nav>
+        <div class="help-center__subcategory-nav" data-help-subcategory-nav hidden></div>
+        <div class="help-center__anchors" data-help-anchors hidden></div>
+        <h1 class="help-center__section-title" data-help-section-title></h1>
+        <div class="help-center__results" data-help-results></div>
+      </div>
+
+      <div class="help-center__detail-search" data-help-search-panel hidden>
+        <h1 class="help-center__section-title" data-help-detail-title></h1>
+        <p class="help-center__summary" data-help-summary></p>
+        <div class="help-center__results" data-help-search-results></div>
+      </div>
+    </div>
+
+    <div class="help-center__video-modal" data-help-video-modal hidden>
+      <div class="help-center__video-modal-backdrop" data-help-video-close></div>
+      <div class="help-center__video-modal-content">
+        <button class="help-center__video-modal-close" type="button" data-help-video-close aria-label="{{ 'help_center.close_video' | t }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+        <div class="help-center__video-modal-embed" data-help-video-embed></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="application/json" data-help-center-i18n>
+    {
+      "downloadManual": {{ 'help_center.download_manual' | t | json }},
+      "downloadFirmware": {{ 'help_center.download_firmware' | t | json }},
+      "compatible": {{ 'help_center.compatible' | t | json }},
+      "resultsCount": {{ 'help_center.results_count' | t | json }},
+      "resultsMatching": {{ 'help_center.results_matching' | t | json }},
+      "resultsForModel": {{ 'help_center.results_for_model' | t | json }},
+      "searchResultsFor": {{ 'help_center.search_results_for' | t | json }},
+      "backToSupport": {{ 'help_center.back_to_support' | t | json }},
+      "breadcrumbSupport": {{ 'help_center.breadcrumb_support' | t | json }},
+      "breadcrumbProductSupport": {{ 'help_center.breadcrumb_product_support' | t | json }},
+      "tabVideos": {{ 'help_center.tab_videos' | t | json }},
+      "tabFaq": {{ 'help_center.tab_faq' | t | json }},
+      "tabTutorials": {{ 'help_center.tab_tutorials' | t | json }},
+      "tabTroubleshooting": {{ 'help_center.tab_troubleshooting' | t | json }},
+      "tabDownload": {{ 'help_center.tab_download' | t | json }},
+      "sectionManual": {{ 'help_center.section_manual' | t | json }},
+      "sectionFirmware": {{ 'help_center.section_firmware' | t | json }},
+      "subcategoryAll": {{ 'help_center.subcategory_all' | t | json }},
+      "noContentYet": {{ 'help_center.no_content_yet' | t | json }}
+    }
+  </script>
+
+  <script type="application/json" data-help-center-products>{{ products_json }}</script>
+
+  <script type="application/json" data-help-center-entries>
+    [
+      {%- assign first_item = true -%}
+      {%- for entry in faq_entries -%}
+        {%- if entry.published.value -%}
+          {%- unless first_item -%},{%- endunless -%}
+          {%- assign first_item = false -%}
+          {%- capture body_html -%}{{ entry.answer | metafield_tag }}{%- endcapture -%}
+          {%- assign answer_text = entry.answer | metafield_text -%}
+          {%- capture product_search_text -%}{% render 'help-center-product-search-text', handles: entry.product_model.value %}{%- endcapture -%}
+          {
+            "type": "faq",
+            "typeLabel": {{ 'help_center.type_faq' | t | json }},
+            "title": {{ entry.question.value | json }},
+            "category": {{ entry.category.value | default: '' | json }},
+            "productModel": {{ entry.product_model.value | default: '' | json }},
+            "bodyHtml": {{ body_html | json }},
+            "searchText": {{ entry.question.value | append: ' ' | append: answer_text | append: ' ' | append: product_search_text | append: ' ' | append: entry.category.value | append: ' ' | append: entry.product_model.value | json }}
+          }
+        {%- endif -%}
+      {%- endfor -%}
+      {%- for entry in video_entries -%}
+        {%- if entry.published.value -%}
+          {%- unless first_item -%},{%- endunless -%}
+          {%- assign first_item = false -%}
+          {%- capture product_search_text -%}{% render 'help-center-product-search-text', handles: entry.product_model.value %}{%- endcapture -%}
+          {
+            "type": "video",
+            "typeLabel": {{ 'help_center.type_video' | t | json }},
+            "title": {{ entry.title.value | json }},
+            "description": {{ entry.description.value | default: '' | json }},
+            "videoUrl": {{ entry.video_url.value | default: '' | json }},
+            "thumbnailUrl": {{ entry.thumbnail_url.value | default: '' | json }},
+            "category": {{ entry.category.value | default: '' | json }},
+            "productModel": {{ entry.product_model.value | default: '' | json }},
+            "searchText": {{ entry.title.value | append: ' ' | append: entry.description.value | append: ' ' | append: product_search_text | append: ' ' | append: entry.category.value | append: ' ' | append: entry.product_model.value | json }}
+          }
+        {%- endif -%}
+      {%- endfor -%}
+      {%- for entry in tutorial_entries -%}
+        {%- if entry.published.value -%}
+          {%- unless first_item -%},{%- endunless -%}
+          {%- assign first_item = false -%}
+          {%- capture body_html -%}{{ entry.body | metafield_tag }}{%- endcapture -%}
+          {%- assign body_text = entry.body | metafield_text -%}
+          {%- capture product_search_text -%}{% render 'help-center-product-search-text', handles: entry.product_model.value %}{%- endcapture -%}
+          {
+            "type": "tutorial",
+            "typeLabel": {{ 'help_center.type_tutorial' | t | json }},
+            "title": {{ entry.title.value | json }},
+            "category": {{ entry.category.value | default: '' | json }},
+            "productModel": {{ entry.product_model.value | default: '' | json }},
+            "bodyHtml": {{ body_html | json }},
+            "searchText": {{ entry.title.value | append: ' ' | append: body_text | append: ' ' | append: product_search_text | append: ' ' | append: entry.category.value | append: ' ' | append: entry.product_model.value | json }}
+          }
+        {%- endif -%}
+      {%- endfor -%}
+      {%- for entry in troubleshooting_entries -%}
+        {%- if entry.published.value -%}
+          {%- unless first_item -%},{%- endunless -%}
+          {%- assign first_item = false -%}
+          {%- capture body_html -%}{{ entry.body | metafield_tag }}{%- endcapture -%}
+          {%- assign body_text = entry.body | metafield_text -%}
+          {%- capture product_search_text -%}{% render 'help-center-product-search-text', handles: entry.product_model.value %}{%- endcapture -%}
+          {
+            "type": "troubleshooting",
+            "typeLabel": {{ 'help_center.type_troubleshooting' | t | json }},
+            "title": {{ entry.title.value | json }},
+            "category": {{ entry.category.value | default: '' | json }},
+            "productModel": {{ entry.product_model.value | default: '' | json }},
+            "bodyHtml": {{ body_html | json }},
+            "searchText": {{ entry.title.value | append: ' ' | append: body_text | append: ' ' | append: product_search_text | append: ' ' | append: entry.category.value | append: ' ' | append: entry.product_model.value | json }}
+          }
+        {%- endif -%}
+      {%- endfor -%}
+      {%- for entry in manual_entries -%}
+        {%- if entry.published.value -%}
+          {%- unless first_item -%},{%- endunless -%}
+          {%- assign first_item = false -%}
+          {%- capture product_search_text -%}{% render 'help-center-product-search-text', handles: entry.product_model.value %}{%- endcapture -%}
+          {
+            "type": "manual",
+            "typeLabel": {{ 'help_center.type_manual' | t | json }},
+            "title": {{ entry.title.value | json }},
+            "description": {{ entry.description.value | default: '' | json }},
+            "fileUrl": {{ entry.file_url.value | default: '' | json }},
+            "version": {{ entry.version.value | default: '' | json }},
+            "category": {{ entry.category.value | default: '' | json }},
+            "productModel": {{ entry.product_model.value | default: '' | json }},
+            "searchText": {{ entry.title.value | append: ' ' | append: entry.description.value | append: ' ' | append: entry.version.value | append: ' ' | append: product_search_text | append: ' ' | append: entry.category.value | append: ' ' | append: entry.product_model.value | json }}
+          }
+        {%- endif -%}
+      {%- endfor -%}
+      {%- for entry in firmware_entries -%}
+        {%- if entry.published.value -%}
+          {%- unless first_item -%},{%- endunless -%}
+          {%- assign first_item = false -%}
+          {%- capture body_html -%}{{ entry.release_notes | metafield_tag }}{%- endcapture -%}
+          {%- assign release_text = entry.release_notes | metafield_text -%}
+          {%- capture product_search_text -%}{% render 'help-center-product-search-text', handles: entry.product_model.value %}{%- endcapture -%}
+          {
+            "type": "firmware",
+            "typeLabel": {{ 'help_center.type_firmware' | t | json }},
+            "title": {{ entry.title.value | json }},
+            "version": {{ entry.version.value | default: '' | json }},
+            "fileUrl": {{ entry.file_url.value | default: '' | json }},
+            "compatibleProducts": {{ entry.compatible_products.value | default: '' | json }},
+            "productModel": {{ entry.product_model.value | default: '' | json }},
+            "bodyHtml": {{ body_html | json }},
+            "searchText": {{ entry.title.value | append: ' ' | append: entry.version.value | append: ' ' | append: release_text | append: ' ' | append: entry.compatible_products.value | append: ' ' | append: product_search_text | append: ' ' | append: entry.product_model.value | json }}
+          }
+        {%- endif -%}
+      {%- endfor -%}
+    ]
+  </script>
+</div>
