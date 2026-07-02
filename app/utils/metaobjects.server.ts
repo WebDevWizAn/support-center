@@ -1,7 +1,7 @@
 import type { AdminApiContext } from "@shopify/shopify-app-react-router/server";
 import type { Translator } from "../i18n/types";
-import type { ContentTypeConfig } from "../models/content-types.server";
-import { slugifyHandle } from "../models/content-types.server";
+import type { ContentTypeConfig } from "../models/content-types";
+import { slugifyHandle } from "../models/content-types";
 import { toRichTextFieldValue } from "./rich-text.shared";
 
 export interface MetaobjectEntry {

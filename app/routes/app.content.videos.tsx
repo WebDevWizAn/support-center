@@ -16,7 +16,7 @@ export const action = (args: Parameters<typeof contentAction>[0]) =>
 export default function VideoTutorialsPage() {
   const { config: pageConfig, entries, products } = useLoaderData<typeof loader>();
   return (
-    <ContentManager config={pageConfig} entries={entries} products={products} />
+    <ContentManager config={pageConfig} contentKey="video_tutorial" entries={entries} products={products} />
   );
 }
 

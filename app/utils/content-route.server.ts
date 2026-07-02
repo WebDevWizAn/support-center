@@ -6,7 +6,7 @@ import { authenticate } from "../shopify.server";
 import {
   getLocalizedContentType,
   type ContentTypeKey,
-} from "../models/content-types.server";
+} from "../models/content-types";
 import { getSessionLocale } from "../i18n/index.server";
 import { createTranslator } from "../i18n/translator";
 import {

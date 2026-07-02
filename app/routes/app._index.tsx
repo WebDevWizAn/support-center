@@ -4,9 +4,9 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
 import { getSessionLocale } from "../i18n/index.server";
 import {
-  CONTENT_TYPE_KEYS,
+  DASHBOARD_CONTENT_TYPE_KEYS,
   getLocalizedContentType,
-} from "../models/content-types.server";
+} from "../models/content-types";
 import { countMetaobjectsByType } from "../utils/metaobjects.server";
 import { useI18n } from "../i18n/use-i18n";
 
@@ -15,7 +15,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const locale = getSessionLocale(session, request);
 
   const counts = await Promise.all(
-    CONTENT_TYPE_KEYS.map(async (key) => {
+    DASHBOARD_CONTENT_TYPE_KEYS.map(async (key) => {
       const config = getLocalizedContentType(key, locale);
       return {
         key,

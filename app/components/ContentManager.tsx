@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { useFetcher } from "react-router";
-import { useAppBridge } from "@shopify/app-bridge-react";
-import type { ContentTypeConfig, FieldConfig } from "../models/content-types.server";
+import { useFetcher, useNavigate } from "react-router";
+import { Modal, TitleBar, useAppBridge } from "@shopify/app-bridge-react";
+import type { ContentTypeConfig, ContentTypeKey, FieldConfig } from "../models/content-types";
+import { CONTENT_TAB_KEYS, getLocalizedContentType } from "../models/content-types";
 import type { MetaobjectEntry } from "../utils/metaobjects.server";
 import type { StoreProduct } from "../utils/products.shared";
 import {
@@ -16,6 +17,7 @@ import { useI18n } from "../i18n/use-i18n";
 
 interface ContentManagerProps {
   config: ContentTypeConfig;
+  contentKey: ContentTypeKey;
   entries: MetaobjectEntry[];
   products: StoreProduct[];
 }
@@ -95,6 +97,10 @@ type AppBridgeWithResourcePicker = ReturnType<typeof useAppBridge> & {
     selectionIds?: Array<{ id: string }>;
   }) => Promise<PickedProduct[] | undefined>;
 };
+
+/* ------------------------------------------------------------------ */
+/*  表单字段组件                                                       */
+/* ------------------------------------------------------------------ */
 
 function ProductSelectField({
   field,
@@ -251,40 +257,186 @@ function ContentField({
   return <WebComponentField field={field} value={value} onChange={onChange} />;
 }
 
+/* ------------------------------------------------------------------ */
+/*  弹窗表单组件                                                       */
+/* ------------------------------------------------------------------ */
+
+/** 弹窗模式：新增 或 编辑 */
+type ModalMode = "create" | "edit";
+
+/** 弹窗 ID，用于 shopify.modal.show() / hide() */
+const MODAL_ID = "content-form-modal";
+
+function ContentModal({
+  mode,
+  config,
+  values,
+  products,
+  isSubmitting,
+  onChange,
+  onSave,
+  onClose,
+}: {
+  mode: ModalMode;
+  config: ContentTypeConfig;
+  values: FieldValues;
+  products: StoreProduct[];
+  isSubmitting: boolean;
+  onChange: (key: string, value: string) => void;
+  onSave: () => void;
+  onClose: () => void;
+}) {
+  const { t } = useI18n();
+
+  const title =
+    mode === "create"
+      ? t("common.create", { name: config.singularName })
+      : t("contentManager.editTitle", { name: config.singularName });
+
+  const submitLabel =
+    mode === "create"
+      ? t("common.add", { name: config.singularName })
+      : t("common.saveChanges");
+
+  return (
+    <Modal id={MODAL_ID} variant="large" onHide={onClose}>
+      <s-box padding="base">
+        <s-stack gap="base">
+          {config.fields.map((field) => (
+            <ContentField
+              key={field.key}
+              field={field}
+              value={values[field.key] ?? ""}
+              products={products}
+              onChange={onChange}
+            />
+          ))}
+        </s-stack>
+      </s-box>
+      <TitleBar title={title}>
+        <button onClick={onClose}>
+          {t("contentManager.cancel")}
+        </button>
+        <button
+          variant="primary"
+          onClick={onSave}
+          disabled={isSubmitting}
+        >
+          {submitLabel}
+        </button>
+      </TitleBar>
+    </Modal>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  表格中单元格值的格式化                                              */
+/* ------------------------------------------------------------------ */
+
+/** 截断过长的文本用于表格展示 */
+function truncateText(text: string, maxLength = 60): string {
+  if (!text) return "—";
+  if (text.length <= maxLength) return text;
+  return `${text.slice(0, maxLength)}…`;
+}
+
+/** 根据字段类型返回适合表格展示的摘要文本 */
+function getCellValue(
+  entry: MetaobjectEntry,
+  field: FieldConfig,
+  products: StoreProduct[],
+  t: ReturnType<typeof useI18n>["t"],
+): string {
+  const raw = entry.fields[field.key] ?? "";
+
+  if (field.inputType === "boolean") {
+    return raw === "true" ? t("common.published") : t("common.draft");
+  }
+
+  if (field.inputType === "products") {
+    const titles = getProductTitles(raw, products);
+    if (titles.length === 0) return "—";
+    return titles.join(", ");
+  }
+
+  if (field.inputType === "richtext") {
+    return truncateText(richTextToPlainText(raw));
+  }
+
+  return truncateText(raw);
+}
+
+/* ------------------------------------------------------------------ */
+/*  选择要在表格中显示的列                                              */
+/* ------------------------------------------------------------------ */
+
+/** 获取表格展示的列（选前几个关键字段 + 状态） */
+function getTableColumns(config: ContentTypeConfig): FieldConfig[] {
+  // 始终包含 listField 对应的字段
+  const columns: FieldConfig[] = [];
+  const addedKeys = new Set<string>();
+
+  // 先加入列表标识字段
+  const listField = config.fields.find((f) => f.key === config.listField);
+  if (listField) {
+    columns.push(listField);
+    addedKeys.add(listField.key);
+  }
+
+  // 再加入其他重要字段（排除排序和列表字段，最多再取 3 个）
+  const skipKeys = new Set(["sort_order", "published"]);
+  for (const field of config.fields) {
+    if (addedKeys.has(field.key) || skipKeys.has(field.key)) continue;
+    if (columns.length >= 4) break;
+    columns.push(field);
+    addedKeys.add(field.key);
+  }
+
+  // 最后加入发布状态列
+  const publishedField = config.fields.find((f) => f.key === "published");
+  if (publishedField) {
+    columns.push(publishedField);
+  }
+
+  return columns;
+}
+
+/* ------------------------------------------------------------------ */
+/*  主组件                                                             */
+/* ------------------------------------------------------------------ */
+
 export default function ContentManager({
   config,
+  contentKey,
   entries,
   products,
 }: ContentManagerProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const shopify = useAppBridge();
+  const navigate = useNavigate();
   const fetcher = useFetcher<{ ok?: boolean; message?: string }>();
-  const [createValues, setCreateValues] = useState<FieldValues>(() =>
-    emptyValues(config),
-  );
+
+  // 弹窗状态
+  const [modalMode, setModalMode] = useState<ModalMode>("create");
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editValues, setEditValues] = useState<FieldValues>(() =>
+  const [formValues, setFormValues] = useState<FieldValues>(() =>
     emptyValues(config),
   );
 
   const isSubmitting = fetcher.state !== "idle";
-  const editingEntry = useMemo(
-    () => entries.find((entry) => entry.id === editingId) ?? null,
-    [entries, editingId],
-  );
 
+  const tableColumns = useMemo(() => getTableColumns(config), [config]);
+
+  /** 判断当前内容类型是否属于内容管理的 Tabs */
+  const isContentTab = CONTENT_TAB_KEYS.includes(contentKey);
+
+  // 切换内容类型时重置状态
   useEffect(() => {
-    setCreateValues(emptyValues(config));
-    setEditValues(emptyValues(config));
+    setFormValues(emptyValues(config));
     setEditingId(null);
   }, [config.key]);
 
-  useEffect(() => {
-    if (editingEntry) {
-      setEditValues(valuesFromEntry(config, editingEntry));
-    }
-  }, [config, editingEntry]);
-
+  // 提交成功后关闭弹窗
   useEffect(() => {
     if (fetcher.data?.message) {
       shopify.toast.show(fetcher.data.message, {
@@ -292,33 +444,53 @@ export default function ContentManager({
       });
 
       if (fetcher.data.ok) {
-        setCreateValues(emptyValues(config));
+        setFormValues(emptyValues(config));
+        shopify.modal.hide(MODAL_ID);
         setEditingId(null);
       }
     }
   }, [fetcher.data, shopify, config]);
 
-  const updateCreateValue = (key: string, value: string) => {
-    setCreateValues((current) => ({ ...current, [key]: value }));
+  /* ---- 弹窗操作方法 ---- */
+
+  const openCreateModal = () => {
+    setModalMode("create");
+    setEditingId(null);
+    setFormValues(emptyValues(config));
+    shopify.modal.show(MODAL_ID);
   };
 
-  const updateEditValue = (key: string, value: string) => {
-    setEditValues((current) => ({ ...current, [key]: value }));
+  const openEditModal = (entry: MetaobjectEntry) => {
+    setModalMode("edit");
+    setEditingId(entry.id);
+    setFormValues(valuesFromEntry(config, entry));
+    shopify.modal.show(MODAL_ID);
   };
 
-  const submitCreate = () => {
-    const formData = new FormData();
-    formData.set("intent", "create");
-    appendFieldValues(formData, config, createValues);
-    fetcher.submit(formData, { method: "post" });
+  const closeModal = () => {
+    shopify.modal.hide(MODAL_ID);
+    setEditingId(null);
   };
 
-  const submitUpdate = (id: string) => {
-    const formData = new FormData();
-    formData.set("intent", "update");
-    formData.set("id", id);
-    appendFieldValues(formData, config, editValues);
-    fetcher.submit(formData, { method: "post" });
+  const updateFormValue = (key: string, value: string) => {
+    setFormValues((current) => ({ ...current, [key]: value }));
+  };
+
+  /* ---- 表单提交方法 ---- */
+
+  const handleSave = () => {
+    if (modalMode === "create") {
+      const formData = new FormData();
+      formData.set("intent", "create");
+      appendFieldValues(formData, config, formValues);
+      fetcher.submit(formData, { method: "post" });
+    } else if (editingId) {
+      const formData = new FormData();
+      formData.set("intent", "update");
+      formData.set("id", editingId);
+      appendFieldValues(formData, config, formValues);
+      fetcher.submit(formData, { method: "post" });
+    }
   };
 
   const submitDelete = (id: string) => {
@@ -329,125 +501,150 @@ export default function ContentManager({
   };
 
   return (
-    <s-page heading={config.heading}>
+    <s-page heading={isContentTab ? t("nav.content") : config.heading} fullWidth>
       <s-link slot="breadcrumb-actions" href="/app">
         {t("common.helpCenter")}
       </s-link>
 
-      <s-section heading={t("common.create", { name: config.singularName })}>
+      {/* 仅内容管理页面显示二级导航 Tabs */}
+      {isContentTab ? (
+        <s-box paddingBlock="small">
+          <s-stack direction="inline" gap="small">
+            {CONTENT_TAB_KEYS.map((tabKey) => {
+              const tabConfig = getLocalizedContentType(tabKey, locale);
+              const isActive = tabKey === contentKey;
+              return (
+                <s-button
+                  key={tabKey}
+                  id={`tab-${tabKey}`}
+                  variant={isActive ? "primary" : "secondary"}
+                  onClick={() => navigate(tabConfig.routePath)}
+                >
+                  {tabConfig.heading}
+                </s-button>
+              );
+            })}
+          </s-stack>
+        </s-box>
+      ) : null}
+
+      <s-section heading={t("common.all", { name: config.heading })}>
+        {/* 顶部操作栏：描述 + 新增按钮 */}
         <s-stack gap="base">
-          <s-paragraph>{config.description}</s-paragraph>
-          {config.fields.map((field) => (
-                <ContentField
-                  key={field.key}
-                  field={field}
-                  value={createValues[field.key] ?? ""}
-                  products={products}
-                  onChange={updateCreateValue}
-                />
-          ))}
-          <s-button
-            variant="primary"
-            onClick={submitCreate}
-            disabled={isSubmitting}
-          >
-            {t("common.add", { name: config.singularName })}
-          </s-button>
+          <s-stack direction="inline" gap="base">
+            <s-paragraph>{config.description}</s-paragraph>
+            <s-button variant="primary" onClick={openCreateModal}>
+              {t("common.add", { name: config.singularName })}
+            </s-button>
+          </s-stack>
+
+          {/* 数据表格 */}
+          {entries.length === 0 ? (
+            <s-text tone="neutral">{t("common.noEntries")}</s-text>
+          ) : (
+            <s-box>
+              <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                <thead>
+                  <tr>
+                    {tableColumns.map((col) => (
+                      <th
+                        key={col.key}
+                        style={{
+                          textAlign: "left",
+                          padding: "12px 16px",
+                          borderBottom: "1px solid var(--s-color-border-base, #e3e3e3)",
+                          fontWeight: 600,
+                          fontSize: "13px",
+                          color: "var(--s-color-text-secondary, #616161)",
+                        }}
+                      >
+                        {col.label}
+                      </th>
+                    ))}
+                    <th
+                      style={{
+                        textAlign: "right",
+                        padding: "12px 16px",
+                        borderBottom: "1px solid var(--s-color-border-base, #e3e3e3)",
+                        fontWeight: 600,
+                        fontSize: "13px",
+                        color: "var(--s-color-text-secondary, #616161)",
+                      }}
+                    >
+                      {t("contentManager.actions")}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {entries.map((entry) => (
+                    <tr
+                      key={entry.id}
+                      style={{
+                        borderBottom: "1px solid var(--s-color-border-base, #e3e3e3)",
+                      }}
+                    >
+                      {tableColumns.map((col) => (
+                        <td
+                          key={`${entry.id}-${col.key}`}
+                          style={{
+                            padding: "12px 16px",
+                            fontSize: "14px",
+                            verticalAlign: "middle",
+                          }}
+                        >
+                          {col.key === "published" ? (
+                            <s-badge tone={isPublished(entry) ? "success" : "warning"}>
+                              {getCellValue(entry, col, products, t)}
+                            </s-badge>
+                          ) : (
+                            getCellValue(entry, col, products, t)
+                          )}
+                        </td>
+                      ))}
+
+                      {/* 操作列 */}
+                      <td
+                        style={{
+                          padding: "12px 16px",
+                          textAlign: "right",
+                          verticalAlign: "middle",
+                        }}
+                      >
+                        <s-stack direction="inline" gap="base">
+                          <s-button
+                            tone="critical"
+                            onClick={() => submitDelete(entry.id)}
+                            disabled={isSubmitting}
+                          >
+                            {t("common.delete")}
+                          </s-button>
+                          <s-button
+                            onClick={() => openEditModal(entry)}
+                          >
+                            {t("common.edit")}
+                          </s-button>
+                        </s-stack>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </s-box>
+          )}
         </s-stack>
       </s-section>
 
-      <s-section heading={t("common.all", { name: config.heading })}>
-        {entries.length === 0 ? (
-          <s-text tone="neutral">{t("common.noEntries")}</s-text>
-        ) : (
-          <s-stack gap="base">
-            {entries.map((entry) => (
-              <s-box
-                key={entry.id}
-                padding="base"
-                borderWidth="base"
-                borderColor="base"
-                borderRadius="base"
-              >
-                <s-stack gap="base">
-                  <s-stack direction="inline" gap="small">
-                    <s-heading>{getListLabel(entry, config)}</s-heading>
-                    <s-badge tone={isPublished(entry) ? "success" : "warning"}>
-                      {isPublished(entry)
-                        ? t("common.published")
-                        : t("common.draft")}
-                    </s-badge>
-                    {entry.fields.category ? (
-                      <s-badge>{entry.fields.category}</s-badge>
-                    ) : null}
-                    {getProductTitles(
-                      entry.fields.product_model ?? "",
-                      products,
-                    ).map((title) => (
-                      <s-badge key={`${entry.id}-${title}`}>{title}</s-badge>
-                    ))}
-                  </s-stack>
-
-                  {entry.fields.description ? (
-                    <s-text>{entry.fields.description}</s-text>
-                  ) : null}
-
-                  <s-stack direction="inline" gap="small">
-                    <s-button
-                      variant="tertiary"
-                      onClick={() =>
-                        setEditingId(editingId === entry.id ? null : entry.id)
-                      }
-                    >
-                      {editingId === entry.id
-                        ? t("common.cancelEdit")
-                        : t("common.edit")}
-                    </s-button>
-                    <s-button
-                      variant="tertiary"
-                      tone="critical"
-                      onClick={() => submitDelete(entry.id)}
-                      disabled={isSubmitting}
-                    >
-                      {t("common.delete")}
-                    </s-button>
-                  </s-stack>
-
-                  {editingEntry?.id === entry.id ? (
-                    <s-stack gap="base">
-                      {config.fields.map((field) => (
-                                <ContentField
-                                  key={`${entry.id}-${field.key}`}
-                                  field={field}
-                                  value={editValues[field.key] ?? ""}
-                                  products={products}
-                                  onChange={updateEditValue}
-                                />
-                      ))}
-                      <s-button
-                        variant="primary"
-                        onClick={() => submitUpdate(entry.id)}
-                        disabled={isSubmitting}
-                      >
-                        {t("common.saveChanges")}
-                      </s-button>
-                    </s-stack>
-                  ) : null}
-                </s-stack>
-              </s-box>
-            ))}
-          </s-stack>
-        )}
-      </s-section>
-
-      <s-box slot="aside">
-        <s-section heading={t("common.storefront")}>
-          <s-stack gap="small">
-            <s-paragraph>{t("contentManager.storefrontBody")}</s-paragraph>
-            <s-text tone="neutral">{t("common.categoriesHint")}</s-text>
-          </s-stack>
-        </s-section>
-      </s-box>
+      {/* 新增 / 编辑弹窗 */}
+      <ContentModal
+        mode={modalMode}
+        config={config}
+        values={formValues}
+        products={products}
+        isSubmitting={isSubmitting}
+        onChange={updateFormValue}
+        onSave={handleSave}
+        onClose={closeModal}
+      />
     </s-page>
   );
 }

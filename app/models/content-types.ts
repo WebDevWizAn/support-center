@@ -7,7 +7,8 @@ export type ContentTypeKey =
   | "tutorial"
   | "troubleshooting"
   | "manual"
-  | "firmware";
+  | "firmware"
+  | "category";
 
 export type FieldInputType =
   | "text"
@@ -150,6 +151,18 @@ const CONTENT_TYPE_DEFINITIONS: Record<ContentTypeKey, ContentTypeDefinition> = 
       SHARED_FIELDS.published,
     ],
   },
+  category: {
+    key: "category",
+    metaobjectType: "$app:category",
+    listField: "name",
+    routePath: "/app/categories",
+    fields: [
+      { key: "name", inputType: "text", required: true, placeholderKey: "placeholders.category_name" },
+      { key: "description", inputType: "textarea", placeholderKey: "placeholders.category_description" },
+      SHARED_FIELDS.sortOrder,
+      SHARED_FIELDS.published,
+    ],
+  },
 };
 
 function localizeField(
@@ -199,6 +212,14 @@ export function getLocalizedContentType(
 export const CONTENT_TYPE_KEYS = Object.keys(
   CONTENT_TYPE_DEFINITIONS,
 ) as ContentTypeKey[];
+
+/** 仪表盘统计用的内容类型列表（排除 category） */
+export const DASHBOARD_CONTENT_TYPE_KEYS = CONTENT_TYPE_KEYS.filter(
+  (key) => key !== "category",
+);
+
+/** 内容管理页面的 Tabs 用的内容类型列表（排除 category） */
+export const CONTENT_TAB_KEYS = DASHBOARD_CONTENT_TYPE_KEYS;
 
 export function getContentTypeConfig(
   key: string,

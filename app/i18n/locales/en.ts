@@ -3,6 +3,8 @@ import type { MessageTree } from "../types";
 export const en: MessageTree = {
   nav: {
     dashboard: "Dashboard",
+    content: "Content",
+    categories: "Categories",
     faq: "FAQ",
     videos: "Video Tutorials",
     tutorials: "Tutorials",
@@ -56,6 +58,9 @@ export const en: MessageTree = {
   contentManager: {
     storefrontBody:
       "Published entries appear on the Help Center page. Select products to enable filtering by product on the storefront.",
+    editTitle: "Edit {{name}}",
+    cancel: "Cancel",
+    actions: "Actions",
   },
   fields: {
     question: {
@@ -106,6 +111,10 @@ export const en: MessageTree = {
       label: "Category",
       placeholder: "General, Setup, Troubleshooting",
     },
+    name: {
+      label: "Name",
+      placeholder: "Enter a name",
+    },
     product_model: {
       label: "Products",
       placeholder: "Select applicable products",
@@ -149,6 +158,11 @@ export const en: MessageTree = {
       singularName: "Firmware",
       description: "Manage firmware downloads and release notes.",
     },
+    category: {
+      heading: "Categories",
+      singularName: "Category",
+      description: "Manage content categories for organizing help center articles.",
+    },
   },
   messages: {
     created: "{{name}} created.",
@@ -174,5 +188,7 @@ export const en: MessageTree = {
     manual_category: "User Guide, Quick Start",
     firmware_title: "Model X Firmware",
     firmware_file: "https://cdn.shopify.com/.../firmware.bin",
+    category_name: "Setup",
+    category_description: "Articles about initial setup and configuration.",
   },
 };

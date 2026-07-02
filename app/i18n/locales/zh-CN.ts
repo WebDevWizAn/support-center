@@ -3,6 +3,8 @@ import type { MessageTree } from "../types";
 export const zhCN: MessageTree = {
   nav: {
     dashboard: "仪表盘",
+    content: "内容管理",
+    categories: "分类管理",
     faq: "常见问题",
     videos: "视频教程",
     tutorials: "图文教程",
@@ -52,6 +54,9 @@ export const zhCN: MessageTree = {
   contentManager: {
     storefrontBody:
       "已发布的内容会显示在帮助中心页面。选择适用产品后，顾客可按产品筛选内容。",
+    editTitle: "编辑{{name}}",
+    cancel: "取消",
+    actions: "操作",
   },
   fields: {
     question: {
@@ -102,6 +107,10 @@ export const zhCN: MessageTree = {
       label: "分类",
       placeholder: "通用, 安装, 故障排查",
     },
+    name: {
+      label: "名称",
+      placeholder: "请输入名称",
+    },
     product_model: {
       label: "适用产品",
       placeholder: "从店铺产品列表中选择",
@@ -145,6 +154,11 @@ export const zhCN: MessageTree = {
       singularName: "固件",
       description: "管理固件下载与更新说明。",
     },
+    category: {
+      heading: "分类管理",
+      singularName: "分类",
+      description: "管理帮助中心内容的分类，用于组织和归类文章。",
+    },
   },
   messages: {
     created: "已创建{{name}}。",
@@ -170,5 +184,7 @@ export const zhCN: MessageTree = {
     manual_category: "用户指南, 快速入门",
     firmware_title: "型号 X 固件",
     firmware_file: "https://cdn.shopify.com/.../firmware.bin",
+    category_name: "安装配置",
+    category_description: "关于初始安装和配置的文章。",
   },
 };
