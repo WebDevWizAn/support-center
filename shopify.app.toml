@@ -100,7 +100,7 @@ required = true
 
 [metaobjects.app.tutorial.fields.body]
 name = "Body"
-type = "rich_text_field"
+type = "multi_line_text_field"
 required = true
 
 [metaobjects.app.tutorial.fields.category]
@@ -235,6 +235,31 @@ name = "Sort Order"
 type = "number_integer"
 
 [metaobjects.app.troubleshooting.fields.published]
+name = "Published"
+type = "boolean"
+
+[metaobjects.app.category]
+name = "Category"
+description = "Content categories for organizing help center articles"
+
+  [metaobjects.app.category.access]
+  admin = "merchant_read_write"
+  storefront = "public_read"
+
+[metaobjects.app.category.fields.name]
+name = "Name"
+type = "single_line_text_field"
+required = true
+
+[metaobjects.app.category.fields.description]
+name = "Description"
+type = "multi_line_text_field"
+
+[metaobjects.app.category.fields.sort_order]
+name = "Sort Order"
+type = "number_integer"
+
+[metaobjects.app.category.fields.published]
 name = "Published"
 type = "boolean"
 

@@ -24,15 +24,24 @@ export async function contentLoader(
   const { admin, session } = await authenticate.admin(request);
   const locale = getSessionLocale(session, request);
   const config = getLocalizedContentType(contentKey, locale);
-  const [entries, products] = await Promise.all([
+
+  // 非分类页面时，额外加载分类列表供下拉选择器使用
+  const needCategories = contentKey !== "category";
+  const categoryConfig = needCategories
+    ? getLocalizedContentType("category", locale)
+    : null;
+
+  const [entries, products, categories] = await Promise.all([
     listMetaobjects(admin, config),
     listStoreProducts(admin),
+    categoryConfig ? listMetaobjects(admin, categoryConfig) : Promise.resolve([]),
   ]);
 
   return {
     config,
     entries,
     products,
+    categories,
     locale,
   };
 }

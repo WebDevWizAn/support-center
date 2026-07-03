@@ -50,6 +50,8 @@ export const zhCN: MessageTree = {
     productsHint: "点击按钮在弹窗中搜索并选择适用产品。",
     productPickerError: "无法打开产品选择器，请确认账号有查看产品权限。",
     noProducts: "尚未选择产品。",
+    noCategory: "未分类",
+    selectCategory: "请选择分类",
   },
   contentManager: {
     storefrontBody:

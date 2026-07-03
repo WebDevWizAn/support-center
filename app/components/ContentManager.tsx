@@ -20,6 +20,7 @@ interface ContentManagerProps {
   contentKey: ContentTypeKey;
   entries: MetaobjectEntry[];
   products: StoreProduct[];
+  categories?: MetaobjectEntry[];
 }
 
 type FieldValues = Record<string, string>;
@@ -101,6 +102,294 @@ type AppBridgeWithResourcePicker = ReturnType<typeof useAppBridge> & {
 /* ------------------------------------------------------------------ */
 /*  表单字段组件                                                       */
 /* ------------------------------------------------------------------ */
+
+/** 获取已发布的分类名称列表 */
+function getPublishedCategoryNames(categories: MetaobjectEntry[]): string[] {
+  return categories
+    .filter((cat) => cat.fields.published === "true")
+    .map((cat) => cat.fields.name)
+    .filter(Boolean);
+}
+
+/** 分类下拉选择组件 */
+function CategorySelectField({
+  field,
+  value,
+  categories,
+  onChange,
+}: {
+  field: FieldConfig;
+  value: string;
+  categories: MetaobjectEntry[];
+  onChange: (key: string, value: string) => void;
+}) {
+  const { t } = useI18n();
+  const categoryNames = getPublishedCategoryNames(categories);
+
+  return (
+    <s-stack gap="small">
+      <s-text type="strong">{field.label}</s-text>
+      <select
+        value={value}
+        onChange={(event) => {
+          onChange(field.key, event.target.value);
+        }}
+        style={{
+          width: "100%",
+          padding: "8px 12px",
+          fontSize: "14px",
+          lineHeight: "20px",
+          border: "1px solid var(--s-color-border-base, #8a8a8a)",
+          borderRadius: "8px",
+          backgroundColor: "var(--s-color-bg-fill, #fff)",
+          color: "var(--s-color-text-base, #1a1a1a)",
+          appearance: "auto",
+          cursor: "pointer",
+        }}
+      >
+        <option value="">{t("common.selectCategory")}</option>
+        {categoryNames.map((name) => (
+          <option key={name} value={name}>
+            {name}
+          </option>
+        ))}
+      </select>
+      {categoryNames.length === 0 && (
+        <s-text tone="neutral">{t("common.categoriesHint")}</s-text>
+      )}
+    </s-stack>
+  );
+}
+
+import { useRef } from "react";
+
+function RichTextEditor({
+  label,
+  value,
+  onChange,
+  required,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  required?: boolean;
+}) {
+  const editorRef = useRef<HTMLDivElement>(null);
+  const [isHtmlMode, setIsHtmlMode] = useState(false);
+  const [htmlValue, setHtmlValue] = useState(value);
+
+  useEffect(() => {
+    if (editorRef.current && !isHtmlMode) {
+      if (editorRef.current.innerHTML !== value) {
+        editorRef.current.innerHTML = value || "<p><br></p>";
+      }
+    }
+    setHtmlValue(value);
+  }, [value, isHtmlMode]);
+
+  const handleEditorInput = () => {
+    if (editorRef.current) {
+      onChange(editorRef.current.innerHTML);
+    }
+  };
+
+  const handleTextAreaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setHtmlValue(e.target.value);
+    onChange(e.target.value);
+  };
+
+  const execCmd = (command: string, value: string = "") => {
+    document.execCommand(command, false, value);
+    handleEditorInput();
+  };
+
+  const insertImage = () => {
+    const url = prompt("请输入图片 URL / Enter Image URL:");
+    if (url) {
+      const imgHtml = `<img src="${url}" style="max-width: 100%; height: auto; border-radius: 6px; margin: 12px 0; display: block;" alt="Image" />`;
+      if (isHtmlMode) {
+        onChange(value + imgHtml);
+      } else {
+        editorRef.current?.focus();
+        document.execCommand("insertHTML", false, imgHtml);
+        handleEditorInput();
+      }
+    }
+  };
+
+  const insertVideo = () => {
+    const url = prompt("请输入视频 URL 或 YouTube 分享链接 / Enter Video URL or YouTube Share Link:");
+    if (url) {
+      let videoHtml = "";
+      const youtubeReg = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/;
+      const ytMatch = url.match(youtubeReg);
+      
+      if (ytMatch && ytMatch[1]) {
+        const embedUrl = `https://www.youtube.com/embed/${ytMatch[1]}`;
+        videoHtml = `<div style="position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden; max-width: 100%; height: auto; border-radius: 6px; margin: 12px 0;">
+          <iframe src="${embedUrl}" frameborder="0" allowfullscreen style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: 6px;"></iframe>
+        </div>`;
+      } else {
+        videoHtml = `<video src="${url}" controls style="max-width: 100%; height: auto; border-radius: 6px; margin: 12px 0; display: block;"></video>`;
+      }
+
+      if (isHtmlMode) {
+        onChange(value + videoHtml);
+      } else {
+        editorRef.current?.focus();
+        document.execCommand("insertHTML", false, videoHtml);
+        handleEditorInput();
+      }
+    }
+  };
+
+  return (
+    <div style={{
+      border: "1px solid var(--s-color-border-base, #e3e3e3)",
+      borderRadius: "8px",
+      backgroundColor: "var(--s-color-bg-fill, #fff)",
+      display: "flex",
+      flexDirection: "column",
+      minHeight: "320px",
+      fontFamily: "Inter, sans-serif",
+      boxShadow: "0 1px 3px rgba(0, 0, 0, 0.05)"
+    }}>
+      <div style={{
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        padding: "8px 12px",
+        borderBottom: "1px solid var(--s-color-border-base, #e3e3e3)",
+        backgroundColor: "#f9f9f9",
+        borderTopLeftRadius: "8px",
+        borderTopRightRadius: "8px",
+      }}>
+        <span style={{ fontSize: "13px", fontWeight: 600, color: "#1a1a1a" }}>
+          {label} {required && <span style={{ color: "#d72c0d" }}>*</span>}
+        </span>
+        <button
+          type="button"
+          onClick={() => setIsHtmlMode(!isHtmlMode)}
+          style={{
+            padding: "4px 8px",
+            fontSize: "12px",
+            border: "1px solid #ccc",
+            borderRadius: "4px",
+            background: "#fff",
+            cursor: "pointer",
+            color: "#616161"
+          }}
+        >
+          {isHtmlMode ? "可视化编辑器" : "HTML代码模式"}
+        </button>
+      </div>
+
+      {!isHtmlMode && (
+        <div style={{
+          display: "flex",
+          flexWrap: "wrap",
+          gap: "4px",
+          padding: "6px 12px",
+          borderBottom: "1px solid var(--s-color-border-base, #e3e3e3)",
+          backgroundColor: "#f4f4f4",
+          alignItems: "center"
+        }}>
+          <button type="button" onClick={() => execCmd("bold")} style={btnStyle} title="加粗"><b>B</b></button>
+          <button type="button" onClick={() => execCmd("italic")} style={btnStyle} title="斜体"><i>I</i></button>
+          <button type="button" onClick={() => execCmd("underline")} style={btnStyle} title="下划线"><u>U</u></button>
+          <div style={divStyle} />
+          <button type="button" onClick={() => execCmd("formatBlock", "H3")} style={btnStyle} title="标题3">H3</button>
+          <button type="button" onClick={() => execCmd("formatBlock", "p")} style={btnStyle} title="段落">P</button>
+          <button type="button" onClick={() => execCmd("insertUnorderedList")} style={btnStyle} title="列表">• 列表</button>
+          <div style={divStyle} />
+          <button type="button" onClick={insertImage} style={btnStyle} title="图片">
+            <svg style={icoStyle} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+              <circle cx="8.5" cy="8.5" r="1.5"></circle>
+              <polyline points="21 15 16 10 5 21"></polyline>
+            </svg>
+            图片
+          </button>
+          <button type="button" onClick={insertVideo} style={btnStyle} title="视频">
+            <svg style={icoStyle} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <polygon points="23 7 16 12 23 17 23 7"></polygon>
+              <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+            </svg>
+            视频
+          </button>
+        </div>
+      )}
+
+      <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
+        {isHtmlMode ? (
+          <textarea
+            value={htmlValue}
+            onChange={handleTextAreaChange}
+            placeholder="请在此输入富文本 HTML 代码..."
+            style={{
+              flex: 1,
+              width: "100%",
+              minHeight: "260px",
+              padding: "12px",
+              fontSize: "13px",
+              fontFamily: "monospace",
+              border: "none",
+              outline: "none",
+              resize: "vertical",
+              borderBottomLeftRadius: "8px",
+              borderBottomRightRadius: "8px",
+              boxSizing: "border-box"
+            }}
+          />
+        ) : (
+          <div
+            ref={editorRef}
+            contentEditable
+            onInput={handleEditorInput}
+            style={{
+              flex: 1,
+              minHeight: "260px",
+              padding: "12px",
+              fontSize: "14px",
+              lineHeight: "1.6",
+              outline: "none",
+              backgroundColor: "#fff",
+              borderBottomLeftRadius: "8px",
+              borderBottomRightRadius: "8px",
+              overflowY: "auto",
+              boxSizing: "border-box"
+            }}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+const btnStyle = {
+  padding: "4px 8px",
+  fontSize: "12px",
+  border: "1px solid transparent",
+  borderRadius: "4px",
+  background: "transparent",
+  cursor: "pointer",
+  color: "#4a4a4a",
+  display: "flex",
+  alignItems: "center",
+  gap: "4px",
+};
+
+const icoStyle = {
+  width: "12px",
+  height: "12px",
+};
+
+const divStyle = {
+  width: "1px",
+  height: "16px",
+  background: "#e3e3e3",
+  margin: "0 4px",
+};
 
 function ProductSelectField({
   field,
@@ -236,11 +525,13 @@ function ContentField({
   field,
   value,
   products,
+  categories,
   onChange,
 }: {
   field: FieldConfig;
   value: string;
   products: StoreProduct[];
+  categories: MetaobjectEntry[];
   onChange: (key: string, value: string) => void;
 }) {
   if (field.inputType === "products") {
@@ -250,6 +541,28 @@ function ContentField({
         value={value}
         products={products}
         onChange={onChange}
+      />
+    );
+  }
+
+  if (field.inputType === "category") {
+    return (
+      <CategorySelectField
+        field={field}
+        value={value}
+        categories={categories}
+        onChange={onChange}
+      />
+    );
+  }
+
+  if (field.inputType === "html") {
+    return (
+      <RichTextEditor
+        label={field.label}
+        value={value}
+        required={field.required}
+        onChange={(val) => onChange(field.key, val)}
       />
     );
   }
@@ -272,6 +585,7 @@ function ContentModal({
   config,
   values,
   products,
+  categories,
   isSubmitting,
   onChange,
   onSave,
@@ -281,6 +595,7 @@ function ContentModal({
   config: ContentTypeConfig;
   values: FieldValues;
   products: StoreProduct[];
+  categories: MetaobjectEntry[];
   isSubmitting: boolean;
   onChange: (key: string, value: string) => void;
   onSave: () => void;
@@ -308,6 +623,7 @@ function ContentModal({
               field={field}
               value={values[field.key] ?? ""}
               products={products}
+              categories={categories}
               onChange={onChange}
             />
           ))}
@@ -363,6 +679,11 @@ function getCellValue(
     return truncateText(richTextToPlainText(raw));
   }
 
+  if (field.inputType === "html") {
+    const plainText = raw.replace(/<[^>]*>/g, "");
+    return truncateText(plainText);
+  }
+
   return truncateText(raw);
 }
 
@@ -410,6 +731,7 @@ export default function ContentManager({
   contentKey,
   entries,
   products,
+  categories = [],
 }: ContentManagerProps) {
   const { t, locale } = useI18n();
   const shopify = useAppBridge();
@@ -640,6 +962,7 @@ export default function ContentManager({
         config={config}
         values={formValues}
         products={products}
+        categories={categories}
         isSubmitting={isSubmitting}
         onChange={updateFormValue}
         onSave={handleSave}

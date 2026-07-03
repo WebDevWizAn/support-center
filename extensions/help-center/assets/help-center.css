@@ -665,13 +665,23 @@
 
 .help-center__video-modal-close {
   position: absolute;
-  top: -44px;
-  right: 0;
+  top: 8px;
+  right: 8px;
+  z-index: 10;
   border: 0;
-  background: transparent;
+  background: rgba(0, 0, 0, 0.6);
   color: #fff;
   cursor: pointer;
   padding: 8px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s ease;
+}
+
+.help-center__video-modal-close:hover {
+  background: rgba(255, 255, 255, 0.2);
 }
 
 .help-center__video-modal-close svg {

@@ -264,8 +264,8 @@
         {%- if entry.published.value -%}
           {%- unless first_item -%},{%- endunless -%}
           {%- assign first_item = false -%}
-          {%- capture body_html -%}{{ entry.body | metafield_tag }}{%- endcapture -%}
-          {%- assign body_text = entry.body | metafield_text -%}
+          {%- capture body_html -%}{{ entry.body.value }}{%- endcapture -%}
+          {%- assign body_text = entry.body.value | strip_html -%}
           {%- capture product_search_text -%}{% render 'help-center-product-search-text', handles: entry.product_model.value %}{%- endcapture -%}
           {
             "type": "tutorial",

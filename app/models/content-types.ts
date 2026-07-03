@@ -17,7 +17,9 @@ export type FieldInputType =
   | "url"
   | "number"
   | "boolean"
-  | "products";
+  | "products"
+  | "category"
+  | "html";
 
 export interface FieldConfig {
   key: string;
@@ -54,7 +56,7 @@ interface ContentTypeDefinition {
 }
 
 const SHARED_FIELDS = {
-  category: { key: "category", inputType: "text" as const },
+  category: { key: "category", inputType: "category" as const },
   productModel: { key: "product_model", inputType: "products" as const },
   sortOrder: { key: "sort_order", inputType: "number" as const },
   published: { key: "published", inputType: "boolean" as const },
@@ -85,7 +87,7 @@ const CONTENT_TYPE_DEFINITIONS: Record<ContentTypeKey, ContentTypeDefinition> = 
       { key: "description", inputType: "textarea", placeholderKey: "placeholders.video_description" },
       { key: "video_url", inputType: "url", required: true },
       { key: "thumbnail_url", inputType: "url" },
-      { key: "category", inputType: "text", placeholderKey: "placeholders.video_category" },
+      { key: "category", inputType: "category", placeholderKey: "placeholders.video_category" },
       SHARED_FIELDS.productModel,
       SHARED_FIELDS.sortOrder,
       SHARED_FIELDS.published,
@@ -98,8 +100,8 @@ const CONTENT_TYPE_DEFINITIONS: Record<ContentTypeKey, ContentTypeDefinition> = 
     routePath: "/app/content/tutorials",
     fields: [
       { key: "title", inputType: "text", required: true, placeholderKey: "placeholders.tutorial_title" },
-      { key: "body", inputType: "richtext", required: true },
-      { key: "category", inputType: "text", placeholderKey: "placeholders.tutorial_category" },
+      { key: "body", inputType: "html", required: true },
+      { key: "category", inputType: "category", placeholderKey: "placeholders.tutorial_category" },
       SHARED_FIELDS.productModel,
       SHARED_FIELDS.sortOrder,
       SHARED_FIELDS.published,
@@ -113,7 +115,7 @@ const CONTENT_TYPE_DEFINITIONS: Record<ContentTypeKey, ContentTypeDefinition> = 
     fields: [
       { key: "title", inputType: "text", required: true, placeholderKey: "placeholders.troubleshooting_title" },
       { key: "body", inputType: "richtext", required: true },
-      { key: "category", inputType: "text", placeholderKey: "placeholders.troubleshooting_category" },
+      { key: "category", inputType: "category", placeholderKey: "placeholders.troubleshooting_category" },
       SHARED_FIELDS.productModel,
       SHARED_FIELDS.sortOrder,
       SHARED_FIELDS.published,
@@ -129,7 +131,7 @@ const CONTENT_TYPE_DEFINITIONS: Record<ContentTypeKey, ContentTypeDefinition> = 
       { key: "description", inputType: "textarea", placeholderKey: "placeholders.manual_description" },
       { key: "file_url", inputType: "url", required: true, placeholderKey: "placeholders.manual_file" },
       { key: "version", inputType: "text" },
-      { key: "category", inputType: "text", placeholderKey: "placeholders.manual_category" },
+      { key: "category", inputType: "category", placeholderKey: "placeholders.manual_category" },
       SHARED_FIELDS.productModel,
       SHARED_FIELDS.sortOrder,
       SHARED_FIELDS.published,

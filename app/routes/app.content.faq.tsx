@@ -14,9 +14,9 @@ export const action = (args: Parameters<typeof contentAction>[0]) =>
   contentAction(args, "faq");
 
 export default function FaqPage() {
-  const { config: pageConfig, entries, products } = useLoaderData<typeof loader>();
+  const { config: pageConfig, entries, products, categories } = useLoaderData<typeof loader>();
   return (
-    <ContentManager config={pageConfig} contentKey="faq" entries={entries} products={products} />
+    <ContentManager config={pageConfig} contentKey="faq" entries={entries} products={products} categories={categories} />
   );
 }
 

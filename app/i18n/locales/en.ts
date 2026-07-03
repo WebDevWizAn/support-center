@@ -54,6 +54,8 @@ export const en: MessageTree = {
     productPickerError:
       "Unable to open the product picker. Make sure your account can view products.",
     noProducts: "No products selected yet.",
+    noCategory: "Uncategorized",
+    selectCategory: "Select a category",
   },
   contentManager: {
     storefrontBody:
