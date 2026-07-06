@@ -60,6 +60,8 @@
   color_input_background: block.settings.color_input_background,
   color_hero_background: block.settings.color_hero_background,
   color_search_button: block.settings.color_search_button,
+  padding_top: block.settings.padding_top,
+  padding_bottom: block.settings.padding_bottom,
   has_configured_products: has_configured_products,
   products_json: help_center_products_json
 %}
@@ -222,6 +224,30 @@
       "id": "show_firmware",
       "label": "t:help_center.settings.show_firmware.label",
       "default": true
+    },
+    {
+      "type": "header",
+      "content": "t:help_center.settings.spacing_header.content"
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "label": "t:help_center.settings.padding_top.label",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 40
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "label": "t:help_center.settings.padding_bottom.label",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 40
     }
   ]
 }

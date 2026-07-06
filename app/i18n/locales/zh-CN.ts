@@ -5,6 +5,7 @@ export const zhCN: MessageTree = {
     dashboard: "仪表盘",
     content: "内容管理",
     categories: "分类管理",
+    settings: "设置",
     faq: "常见问题",
     videos: "视频教程",
     tutorials: "图文教程",
@@ -188,5 +189,12 @@ export const zhCN: MessageTree = {
     firmware_file: "https://cdn.shopify.com/.../firmware.bin",
     category_name: "安装配置",
     category_description: "关于初始安装和配置的文章。",
+  },
+  settings: {
+    title: "设置",
+    languageHeading: "界面语言",
+    languageDescription: "选择后台管理界面的显示语言。该设置将保存到本地浏览器，仅影响当前设备。",
+    saveLanguage: "保存语言设置",
+    current: "当前",
   },
 };

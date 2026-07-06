@@ -7,7 +7,7 @@ name = "Support-center"
 
 [access_scopes]
 # Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
-scopes = "write_metaobjects,write_metaobject_definitions,read_metaobjects,read_products"
+scopes = "write_metaobjects,write_metaobject_definitions,read_metaobjects,read_products,write_files"
 
 [metaobjects.app.faq]
 name = "FAQ"

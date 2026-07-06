@@ -104,6 +104,8 @@
       this.summary = root.querySelector("[data-help-summary]");
       this.videoModal = root.querySelector("[data-help-video-modal]");
       this.videoEmbed = root.querySelector("[data-help-video-embed]");
+      // 记录弹窗的原始父节点，用于关闭后恢复位置
+      this.videoModalParent = this.videoModal ? this.videoModal.parentNode : null;
 
       this.configuredProductsOnly =
         root.dataset.configuredProductsOnly === "true";
@@ -594,6 +596,7 @@
           break;
         case "tutorial":
           this.results.innerHTML = this.renderTutorialList(tabItems);
+          this.bindTutorialCards();
           break;
         case "troubleshooting":
           this.results.innerHTML = this.renderFaqList(tabItems);
@@ -659,7 +662,7 @@
           ${items
             .map(
               (item) => `
-              <article class="help-center__article-item">
+              <article class="help-center__article-item" data-tutorial-title="${escapeHtml(item.title)}">
                 <div class="help-center__article-info">
                   <h3>${escapeHtml(item.title)}</h3>
                   ${item.category ? `<p class="help-center__article-meta">${escapeHtml(item.category)}</p>` : ""}
@@ -758,6 +761,7 @@
         .map((item) => this.renderSearchItem(item))
         .join("");
       this.bindVideoCards(this.searchResults);
+      this.bindTutorialCards(this.searchResults);
     }
 
     renderSearchItem(item) {
@@ -779,6 +783,17 @@
             </button>
             ${productNames ? `<p class="help-center__search-meta">${escapeHtml(productNames)}</p>` : ""}
           </div>
+        `;
+      }
+
+      if (item.type === "tutorial") {
+        return `
+          <article class="help-center__search-card help-center__article-item" data-tutorial-title="${escapeHtml(item.title)}">
+            <span class="help-center__badge">${escapeHtml(item.typeLabel)}</span>
+            <h3>${escapeHtml(item.title)}</h3>
+            ${productNames ? `<p class="help-center__search-meta">${escapeHtml(productNames)}</p>` : ""}
+            ${item.bodyHtml ? `<div class="help-center__rich-text help-center__article-body">${item.bodyHtml}</div>` : ""}
+          </article>
         `;
       }
 
@@ -813,6 +828,11 @@
       if (!this.videoModal || !this.videoEmbed || !url) return;
 
       this.videoEmbed.innerHTML = `<iframe src="${escapeHtml(toEmbedUrl(url))}" title="${escapeHtml(title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
+
+      // 将弹窗 teleport 到 body 末尾，脱离父容器的 stacking context 限制
+      // 避免主题的 transform / contain / isolation 等 CSS 属性影响 fixed 定位层级
+      document.body.appendChild(this.videoModal);
+
       this.videoModal.hidden = false;
       document.body.style.overflow = "hidden";
     }
@@ -822,6 +842,70 @@
       this.videoModal.hidden = true;
       this.videoEmbed.innerHTML = "";
       document.body.style.overflow = "";
+
+      // 将弹窗节点移回原始父容器，保持 DOM 结构完整
+      if (this.videoModalParent && !this.videoModalParent.contains(this.videoModal)) {
+        this.videoModalParent.appendChild(this.videoModal);
+      }
+    }
+
+    /* =====================================================
+       图文教程弹窗控制方法（Teleport + URL 状态同步机制）
+       ===================================================== */
+
+    bindTutorialCards(container = this.results) {
+      container?.querySelectorAll(".help-center__article-item").forEach((card) => {
+        card.addEventListener("click", () => {
+          const title = card.getAttribute("data-tutorial-title") || "";
+          this.openTutorialModalByTitle(title);
+        });
+      });
+    }
+
+    openTutorialModalByTitle(title) {
+      if (!this.tutorialModal || !this.tutorialBody || !title) return;
+
+      // 匹配对应标题的教程数据
+      const item = this.items.find(
+        (x) => x.type === "tutorial" && x.title === title
+      );
+      if (!item) return;
+
+      // 渲染文章细节
+      this.tutorialBody.innerHTML = `
+        <h1 class="help-center__tutorial-title" style="margin-top: 0; font-size: 1.8rem; margin-bottom: 0.5em; border-bottom: 1px solid var(--hc-border); padding-bottom: 0.5em; color: var(--hc-text);">${escapeHtml(item.title)}</h1>
+        ${item.category ? `<p class="help-center__article-meta" style="margin-bottom: 2em; color: var(--hc-muted); font-size: 0.9rem;">${escapeHtml(item.category)}</p>` : ""}
+        <div class="help-center__rich-content help-center__rich-text">${item.bodyHtml || ""}</div>
+      `;
+
+      // 弹窗 Teleport 至 body 底端，脱离父容器隔离层限制，解决 z-index 难题
+      document.body.appendChild(this.tutorialModal);
+
+      this.tutorialModal.hidden = false;
+      document.body.style.overflow = "hidden";
+
+      // 更新地址栏参数 ?tutorial=title
+      const url = new URL(window.location.href);
+      url.searchParams.set("tutorial", title);
+      window.history.pushState({ isModalOpen: true }, "", url.toString());
+    }
+
+    closeTutorialModal() {
+      if (!this.tutorialModal || !this.tutorialBody) return;
+
+      this.tutorialModal.hidden = true;
+      this.tutorialBody.innerHTML = "";
+      document.body.style.overflow = "";
+
+      // 将弹窗移回其原先的父容器中
+      if (this.tutorialModalParent && !this.tutorialModalParent.contains(this.tutorialModal)) {
+        this.tutorialModalParent.appendChild(this.tutorialModal);
+      }
+
+      // 清除地址栏参数 ?tutorial
+      const url = new URL(window.location.href);
+      url.searchParams.delete("tutorial");
+      window.history.pushState({}, "", url.toString());
     }
 
     bindEvents() {
@@ -896,8 +980,13 @@
         button.addEventListener("click", () => this.closeVideoModal());
       });
 
+      this.root.querySelectorAll("[data-help-tutorial-close]").forEach((button) => {
+        button.addEventListener("click", () => this.closeTutorialModal());
+      });
+
       window.addEventListener("popstate", () => {
         this.closeVideoModal();
+        this.closeTutorialModal();
         this.view = "home";
         this.selectedProduct = "";
         this.searchQuery = "";

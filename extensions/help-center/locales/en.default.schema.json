@@ -88,6 +88,15 @@
       },
       "show_firmware": {
         "label": "Show Firmware"
+      },
+      "spacing_header": {
+        "content": "Spacing"
+      },
+      "padding_top": {
+        "label": "Padding top"
+      },
+      "padding_bottom": {
+        "label": "Padding bottom"
       }
     }
   }

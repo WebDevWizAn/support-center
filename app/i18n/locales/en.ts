@@ -5,6 +5,7 @@ export const en: MessageTree = {
     dashboard: "Dashboard",
     content: "Content",
     categories: "Categories",
+    settings: "Settings",
     faq: "FAQ",
     videos: "Video Tutorials",
     tutorials: "Tutorials",
@@ -192,5 +193,13 @@ export const en: MessageTree = {
     firmware_file: "https://cdn.shopify.com/.../firmware.bin",
     category_name: "Setup",
     category_description: "Articles about initial setup and configuration.",
+  },
+  settings: {
+    title: "Settings",
+    languageHeading: "Interface Language",
+    languageDescription: "Choose the language for the admin panel interface. This setting is saved locally and applies only to this browser.",
+    saveLanguage: "Save language",
+    saving: "Saving...",
+    current: "Current",
   },
 };

@@ -88,6 +88,15 @@
       },
       "show_firmware": {
         "label": "显示固件"
+      },
+      "spacing_header": {
+        "content": "间距"
+      },
+      "padding_top": {
+        "label": "顶部填充"
+      },
+      "padding_bottom": {
+        "label": "底部填充"
       }
     }
   }

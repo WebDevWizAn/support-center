@@ -61,6 +61,9 @@
   assign troubleshooting_entries = shop.metaobjects['$app:troubleshooting'].values
   assign manual_entries = shop.metaobjects['$app:manual'].values
   assign firmware_entries = shop.metaobjects['$app:firmware'].values
+
+  assign padding_top = padding_top | default: 40
+  assign padding_bottom = padding_bottom | default: 40
 %}
 
 <div
@@ -88,6 +91,8 @@
     --hc-input-bg: {{ color_input_background }};
     --hc-hero-bg: {{ color_hero_background }};
     --hc-search-btn: {{ color_search_button }};
+    --hc-padding-top: {{ padding_top }}px;
+    --hc-padding-bottom: {{ padding_bottom }}px;
   "
 >
   <div class="help-center__inner">
@@ -191,6 +196,20 @@
           </svg>
         </button>
         <div class="help-center__video-modal-embed" data-help-video-embed></div>
+      </div>
+    </div>
+
+    <!-- 图文教程弹窗 -->
+    <div class="help-center__tutorial-modal" data-help-tutorial-modal hidden>
+      <div class="help-center__tutorial-modal-backdrop" data-help-tutorial-close></div>
+      <div class="help-center__tutorial-modal-content">
+        <button class="help-center__tutorial-modal-close" type="button" data-help-tutorial-close aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+        <div class="help-center__tutorial-modal-body help-center__rich-text" data-help-tutorial-body></div>
       </div>
     </div>
   </div>
