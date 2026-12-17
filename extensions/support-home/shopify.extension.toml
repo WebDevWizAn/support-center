@@ -1,0 +1,14 @@
+api_version = "2026-10"
+
+[[extensions]]
+# Change the merchant-facing name of the extension in locales/en.default.json
+name = "t:name"
+handle = "support-home"
+type = "ui_extension"
+uid = "8318336a-2c0e-50a8-f3ac-6027bea8466833d11daf"
+
+# Only 1 target can be specified for each app-home extension
+[[extensions.targeting]]
+module = "./src/AppHome.jsx"
+target = "admin.app.home.render"
+assets = "./assets"
