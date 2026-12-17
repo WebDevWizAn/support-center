@@ -81,6 +81,8 @@ function start() {
       "--use-localhost",
       "--config",
       "shopify.app.localhost.toml",
+      "--store",
+      "goc-front-end-development.myshopify.com",
       ...process.argv.slice(2),
     ],
     { cwd: root, stdio: "inherit", shell: shopify.shell },

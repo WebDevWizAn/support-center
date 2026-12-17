@@ -1,7 +1,7 @@
 # Learn more about configuring your app at https://shopify.dev/docs/apps/tools/cli/configuration
 
 client_id = "a8b4ad969877c7cb999e6a9195dfc5c4"
-application_url = "https://example.com"
+application_url = "https://localhost:3458"
 embedded = true
 name = "lymow support center"
 
@@ -274,8 +274,18 @@ api_version = "2026-10"
   uri = "/webhooks/app/scopes_update"
   topics = [ "app/scopes_update" ]
 
+[network_access]
+allowed_sources = [
+  "https://www.youtube.com",
+  "https://www.youtube-nocookie.com",
+  "https://img.youtube.com",
+  "https://i.ytimg.com",
+  "https://youtu.be",
+]
+
 [auth]
-redirect_urls = [ "https://example.com/api/auth" ]
+redirect_urls = [ "https://localhost:3458/api/auth" ]
 
 [build]
 automatically_update_urls_on_dev = true
+dev_store_url = "goc-front-end-development.myshopify.com"
