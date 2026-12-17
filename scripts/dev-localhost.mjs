@@ -7,10 +7,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const sourcePath = path.join(root, "shopify.app.toml");
 const devConfigPath = path.join(root, "shopify.app.localhost.toml");
 
-// Dev preview rejects webhook URIs rewritten to https://localhost.
-// Shopify's servers cannot call localhost, and --use-localhost still sends
-// those subscriptions. Keep them in shopify.app.toml for deploy, and run
-// local dev from a copy that only keeps the webhook API version.
+// Shopify rejects webhook URIs on https://localhost. The app URL is local,
+// so dev and deploy both use a copy that keeps the webhook API version only.
 export function withoutWebhookSubscriptions(toml) {
   const lines = toml.split(/\r?\n/);
   const kept = [];
@@ -51,7 +49,7 @@ function removeDevConfig() {
   fs.rmSync(devConfigPath, { force: true });
 }
 
-function shopifyCommand() {
+export function shopifyCommand() {
   if (process.platform !== "win32") {
     return { command: "shopify", args: [], shell: false };
   }
