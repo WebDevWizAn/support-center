@@ -28,7 +28,7 @@ type = "rich_text_field"
 required = true
 
 [metaobjects.app.faq.fields.category]
-name = "Category"
+name = "Tag"
 type = "single_line_text_field"
 
 [metaobjects.app.faq.fields.product_model]
@@ -70,7 +70,7 @@ name = "Thumbnail URL"
 type = "url"
 
 [metaobjects.app.video_tutorial.fields.category]
-name = "Category"
+name = "Tag"
 type = "single_line_text_field"
 
 [metaobjects.app.video_tutorial.fields.product_model]
@@ -104,7 +104,7 @@ type = "multi_line_text_field"
 required = true
 
 [metaobjects.app.tutorial.fields.category]
-name = "Category"
+name = "Tag"
 type = "single_line_text_field"
 
 [metaobjects.app.tutorial.fields.product_model]
@@ -146,7 +146,7 @@ name = "Version"
 type = "single_line_text_field"
 
 [metaobjects.app.manual.fields.category]
-name = "Category"
+name = "Tag"
 type = "single_line_text_field"
 
 [metaobjects.app.manual.fields.product_model]
@@ -223,7 +223,7 @@ type = "rich_text_field"
 required = true
 
 [metaobjects.app.troubleshooting.fields.category]
-name = "Category"
+name = "Tag"
 type = "single_line_text_field"
 
 [metaobjects.app.troubleshooting.fields.product_model]
@@ -239,8 +239,8 @@ name = "Published"
 type = "boolean"
 
 [metaobjects.app.category]
-name = "Category"
-description = "Content categories for organizing help center articles"
+name = "Tag"
+description = "Tags used to label help center articles"
 
   [metaobjects.app.category.access]
   admin = "merchant_read_write"

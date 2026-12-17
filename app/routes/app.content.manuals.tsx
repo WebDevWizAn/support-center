@@ -14,9 +14,9 @@ export const action = (args: Parameters<typeof contentAction>[0]) =>
   contentAction(args, "manual");
 
 export default function ManualsPage() {
-  const { config: pageConfig, entries, products, categories } = useLoaderData<typeof loader>();
+  const { config: pageConfig, entries, products, categories, tabCounts } = useLoaderData<typeof loader>();
   return (
-    <ContentManager config={pageConfig} contentKey="manual" entries={entries} products={products} categories={categories} />
+    <ContentManager config={pageConfig} contentKey="manual" entries={entries} products={products} categories={categories} tabCounts={tabCounts} />
   );
 }
 

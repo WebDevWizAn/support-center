@@ -2,6 +2,15 @@ export interface StoreProduct {
   id: string;
   title: string;
   handle: string;
+  imageUrl?: string;
+}
+
+export interface ProductCardData {
+  id: string;
+  title: string;
+  handle: string;
+  imageUrl: string;
+  contentCount: number;
 }
 
 export function parseProductHandles(value: string): string[] {
@@ -38,13 +47,30 @@ export function getSelectedProductLabels(
   }));
 }
 
+export function entryIncludesProduct(
+  value: string,
+  product: Pick<StoreProduct, "handle" | "title">,
+): boolean {
+  const tokens = parseProductHandles(value).map((token) => token.toLowerCase());
+  if (tokens.length === 0) return false;
+
+  const handle = product.handle.toLowerCase();
+  const title = product.title.trim().toLowerCase();
+
+  return tokens.some((token) => token === handle || token === title);
+}
+
 export function getSelectionIdsFromHandles(
   handles: string[],
   products: StoreProduct[],
 ): Array<{ id: string }> {
-  const handleSet = new Set(handles);
+  const tokens = new Set(handles.map((handle) => handle.toLowerCase()));
 
   return products
-    .filter((product) => handleSet.has(product.handle))
+    .filter(
+      (product) =>
+        tokens.has(product.handle.toLowerCase()) ||
+        tokens.has(product.title.trim().toLowerCase()),
+    )
     .map((product) => ({ id: product.id }));
 }

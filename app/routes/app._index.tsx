@@ -3,70 +3,82 @@ import { useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
 import { getSessionLocale } from "../i18n/index.server";
+import ProductCardGrid from "../components/ProductCardGrid";
 import {
-  DASHBOARD_CONTENT_TYPE_KEYS,
-  getLocalizedContentType,
-} from "../models/content-types";
-import { countMetaobjectsByType } from "../utils/metaobjects.server";
+  loadProductContent,
+  toProductCards,
+} from "../utils/product-content.server";
 import { useI18n } from "../i18n/use-i18n";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
   const locale = getSessionLocale(session, request);
 
-  const counts = await Promise.all(
-    DASHBOARD_CONTENT_TYPE_KEYS.map(async (key) => {
-      const config = getLocalizedContentType(key, locale);
-      return {
-        key,
-        heading: config.heading,
-        routePath: config.routePath,
-        count: await countMetaobjectsByType(admin, config),
-      };
-    }),
-  );
-
+  const { products, groups } = await loadProductContent(admin, locale);
+  const counts = groups.map((group) => ({
+    key: group.key,
+    heading: group.heading,
+    description: group.description,
+    count: group.entries.length,
+  }));
   const totalEntries = counts.reduce((sum, item) => sum + item.count, 0);
 
-  return { counts, totalEntries, locale };
+  return {
+    counts,
+    totalEntries,
+    productCards: toProductCards(products, groups),
+    locale,
+  };
 };
 
 export default function Dashboard() {
-  const { counts, totalEntries } = useLoaderData<typeof loader>();
+  const { counts, totalEntries, productCards } = useLoaderData<typeof loader>();
   const { t } = useI18n();
 
   return (
-    <s-page heading={t("dashboard.title")}>
-      <s-section heading={t("dashboard.welcomeHeading")}>
-        <s-paragraph>{t("dashboard.welcomeBody")}</s-paragraph>
-      </s-section>
-
+    <s-page heading={t("dashboard.title")} inlineSize="large">
       <s-section heading={t("dashboard.overviewHeading")}>
         <s-stack gap="base">
-          <s-box
-            padding="base"
-            borderWidth="base"
-            borderColor="base"
-            borderRadius="base"
+          <s-paragraph>{t("dashboard.welcomeBody")}</s-paragraph>
+          <s-text tone="neutral">
+            {t("dashboard.totalEntries", { count: totalEntries })}
+          </s-text>
+          <s-grid
+            gridTemplateColumns="repeat(auto-fit, minmax(240px, 1fr))"
+            gap="base"
           >
-            <s-text>{t("dashboard.totalEntries", { count: totalEntries })}</s-text>
-          </s-box>
+            {counts.map((item) => (
+              <s-box
+                key={item.key}
+                background="subdued"
+                borderWidth="base"
+                borderColor="base"
+                borderRadius="base"
+                padding="base"
+              >
+                <s-stack gap="small">
+                  <s-stack
+                    direction="inline"
+                    justifyContent="space-between"
+                    alignItems="center"
+                  >
+                    <s-heading>{item.heading}</s-heading>
+                    <s-badge>
+                      {t("dashboard.entries", { count: item.count })}
+                    </s-badge>
+                  </s-stack>
+                  <s-paragraph>{item.description}</s-paragraph>
+                </s-stack>
+              </s-box>
+            ))}
+          </s-grid>
+        </s-stack>
+      </s-section>
 
-          {counts.map((item) => (
-            <s-box
-              key={item.key}
-              padding="base"
-              borderWidth="base"
-              borderColor="base"
-              borderRadius="base"
-            >
-              <s-stack direction="inline" gap="base">
-                <s-heading>{item.heading}</s-heading>
-                <s-badge>{t("dashboard.entries", { count: item.count })}</s-badge>
-                <s-link href={item.routePath}>{t("dashboard.manage")}</s-link>
-              </s-stack>
-            </s-box>
-          ))}
+      <s-section heading={t("products.dashboardHeading")}>
+        <s-stack gap="base">
+          <s-paragraph>{t("products.intro")}</s-paragraph>
+          <ProductCardGrid products={productCards} />
         </s-stack>
       </s-section>
 
@@ -82,18 +94,6 @@ export default function Dashboard() {
           </s-ordered-list>
         </s-stack>
       </s-section>
-
-      <s-box slot="aside">
-        <s-section heading={t("dashboard.quickLinks")}>
-          <s-unordered-list>
-            {counts.map((item) => (
-              <s-list-item key={item.key}>
-                <s-link href={item.routePath}>{item.heading}</s-link>
-              </s-list-item>
-            ))}
-          </s-unordered-list>
-        </s-section>
-      </s-box>
     </s-page>
   );
 }

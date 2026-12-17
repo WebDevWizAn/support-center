@@ -13,6 +13,9 @@
     for (const value of values) {
       if (!value) continue;
       String(value)
+        .replace(/<br\s*\/?>/gi, "\n")
+        .replace(/<\/p>/gi, "\n")
+        .replace(/<[^>]+>/g, "")
         .split(/[,，;；\n]/)
         .map((item) => item.trim())
         .filter(Boolean)
@@ -34,6 +37,13 @@
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+  function renderStoredText(value) {
+    const text = String(value || "");
+    if (!text.trim()) return "";
+    if (/<[a-z][\s\S]*>/i.test(text)) return text;
+    return escapeHtml(text).replace(/\n/g, "<br>");
   }
 
   function interpolate(template, vars) {
@@ -576,7 +586,7 @@
 
       if (allTabItems.length === 0) {
         this.results.innerHTML = this.renderEmptyState(
-          this.i18n.noContentYet || "该分类暂无内容。",
+          this.i18n.noContentYet || "暂无内容。",
         );
         return;
       }
@@ -691,7 +701,7 @@
                 <article class="help-center__download-item">
                   <div class="help-center__download-info">
                     <h3>${escapeHtml(item.title)}</h3>
-                    ${item.description ? `<p>${escapeHtml(item.description)}</p>` : ""}
+                    ${item.description ? `<div class="help-center__rich-text">${renderStoredText(item.description)}</div>` : ""}
                     ${item.version ? `<p class="help-center__download-meta">v${escapeHtml(item.version)}</p>` : ""}
                   </div>
                   ${
@@ -803,7 +813,7 @@
           <h3>${escapeHtml(item.title)}</h3>
           ${productNames ? `<p class="help-center__search-meta">${escapeHtml(productNames)}</p>` : ""}
           ${item.bodyHtml ? `<div class="help-center__rich-text">${item.bodyHtml}</div>` : ""}
-          ${item.description ? `<p>${escapeHtml(item.description)}</p>` : ""}
+          ${item.description ? `<div class="help-center__rich-text">${renderStoredText(item.description)}</div>` : ""}
           ${
             item.fileUrl
               ? `<a class="help-center__download-btn" href="${escapeHtml(item.fileUrl)}" target="_blank" rel="noopener">${escapeHtml(this.i18n.downloadManual || "下载手册")}</a>`

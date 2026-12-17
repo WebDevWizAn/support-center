@@ -1,0 +1,263 @@
+.rich-text-editor__frame {
+  overflow: hidden;
+  border: 1px solid #c9cccf;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.rich-text-editor__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px;
+  border-bottom: 1px solid #e3e3e3;
+  background: #f7f7f7;
+}
+
+.rich-text-editor__toolbar button.rich-text-editor__tool {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: #303030;
+  cursor: pointer;
+}
+
+.rich-text-editor__tool s-icon,
+.rich-text-editor__youtube {
+  display: block;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+}
+
+.rich-text-editor__modal {
+  position: fixed;
+  inset: 0;
+  z-index: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.rich-text-editor__backdrop {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: rgba(0, 0, 0, 0.45);
+  cursor: default;
+}
+
+.rich-text-editor__dialog {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: min(480px, 100%);
+  max-height: calc(100vh - 48px);
+  overflow: hidden;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 22px 70px rgba(0, 0, 0, 0.28);
+}
+
+.rich-text-editor__dialog--wide {
+  width: min(760px, 100%);
+}
+
+.rich-text-editor__dialog-header,
+.rich-text-editor__dialog-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px;
+}
+
+.rich-text-editor__dialog-header {
+  justify-content: space-between;
+  border-bottom: 1px solid #e3e3e3;
+}
+
+.rich-text-editor__dialog-body {
+  overflow: auto;
+  padding: 16px 20px 20px;
+}
+
+.rich-text-editor__dialog-footer {
+  justify-content: flex-end;
+  border-top: 1px solid #e3e3e3;
+}
+
+.rich-text-editor__dialog-close {
+  appearance: none;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #303030;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.rich-text-editor__dialog-close:hover {
+  background: #f1f1f1;
+}
+
+.rich-text-editor__toolbar-gap {
+  flex: 1;
+}
+
+.rich-text-editor__tool:hover {
+  background: #fff;
+  border-color: #c9cccf;
+}
+
+.rich-text-editor__tool:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.rich-text-editor__tool.is-active {
+  background: #e3e3e3;
+  border-color: #c9cccf;
+}
+
+.rich-text-editor__surface {
+  padding: 12px 14px;
+}
+
+.rich-text-editor__surface .ProseMirror {
+  min-height: 220px !important;
+  outline: none;
+  color: #303030;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.rich-text-editor__surface .ProseMirror p {
+  margin: 0 0 0.75em;
+  font-size: 14px;
+  font-weight: 450;
+  line-height: 1.65;
+}
+
+.rich-text-editor__surface .ProseMirror h1,
+.rich-text-editor__surface .ProseMirror h2,
+.rich-text-editor__surface .ProseMirror h3,
+.rich-text-editor__surface .ProseMirror h4,
+.rich-text-editor__surface .ProseMirror h5,
+.rich-text-editor__surface .ProseMirror h6 {
+  margin: 0.8em 0 0.4em;
+  color: #1a1a1a;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.rich-text-editor__surface .ProseMirror h1 { font-size: 28px !important; }
+.rich-text-editor__surface .ProseMirror h2 { font-size: 22px !important; }
+.rich-text-editor__surface .ProseMirror h3 { font-size: 18px !important; }
+.rich-text-editor__surface .ProseMirror h4 { font-size: 16px !important; }
+
+.rich-text-editor__surface .ProseMirror ul,
+.rich-text-editor__surface .ProseMirror ol {
+  margin: 0 0 0.75em;
+  padding-left: 1.4em;
+}
+
+.rich-text-editor__surface .ProseMirror ul { list-style: disc outside !important; }
+.rich-text-editor__surface .ProseMirror ol { list-style: decimal outside !important; }
+
+.rich-text-editor__surface .ProseMirror li {
+  display: list-item !important;
+  margin: 0.2em 0;
+}
+
+.rich-text-editor__surface .ProseMirror li p {
+  margin: 0;
+}
+
+.rich-text-editor__surface .ProseMirror strong,
+.rich-text-editor__surface .ProseMirror b {
+  font-weight: 700 !important;
+}
+
+.rich-text-editor__surface .ProseMirror a {
+  color: #005bd3;
+  text-decoration: underline;
+}
+
+.rich-text-editor__surface .ProseMirror em,
+.rich-text-editor__surface .ProseMirror i {
+  font-style: italic;
+}
+
+.rich-text-editor__surface .ProseMirror u {
+  text-decoration: underline;
+}
+
+.rich-text-editor__content {
+  min-height: 220px;
+  outline: none;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.rich-text-editor__content > * {
+  margin: 0 0 0.75em;
+}
+
+.rich-text-editor__content > *:last-child {
+  margin-bottom: 0;
+}
+
+.rich-text-editor__content h1,
+.rich-text-editor__content h2,
+.rich-text-editor__content h3,
+.rich-text-editor__content h4,
+.rich-text-editor__content h5,
+.rich-text-editor__content h6 {
+  line-height: 1.3;
+}
+
+.rich-text-editor__content ul,
+.rich-text-editor__content ol {
+  padding-left: 1.4em;
+}
+
+.rich-text-editor__content a {
+  text-decoration: underline;
+}
+
+.rich-text-editor__content img,
+.rich-text-editor__content video,
+.rich-text-editor__content iframe {
+  max-width: 100%;
+}
+
+.rich-text-editor__content iframe {
+  pointer-events: none;
+}
+
+.rich-text-editor__content .ProseMirror-selectednode {
+  outline: 2px solid #2c6ecb;
+  outline-offset: 2px;
+}

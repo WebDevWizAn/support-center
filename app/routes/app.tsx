@@ -20,7 +20,6 @@ function AppNav() {
   return (
     <s-app-nav>
       <s-link href="/app">{t("nav.dashboard")}</s-link>
-      <s-link href="/app/content/faq">{t("nav.content")}</s-link>
       <s-link href="/app/categories">{t("nav.categories")}</s-link>
     </s-app-nav>
   );

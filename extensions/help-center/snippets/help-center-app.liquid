@@ -266,6 +266,7 @@
           {%- unless first_item -%},{%- endunless -%}
           {%- assign first_item = false -%}
           {%- capture product_search_text -%}{% render 'help-center-product-search-text', handles: entry.product_model.value %}{%- endcapture -%}
+          {%- assign description_text = entry.description.value | strip_html -%}
           {
             "type": "video",
             "typeLabel": {{ 'help_center.type_video' | t | json }},
@@ -275,7 +276,7 @@
             "thumbnailUrl": {{ entry.thumbnail_url.value | default: '' | json }},
             "category": {{ entry.category.value | default: '' | json }},
             "productModel": {{ entry.product_model.value | default: '' | json }},
-            "searchText": {{ entry.title.value | append: ' ' | append: entry.description.value | append: ' ' | append: product_search_text | append: ' ' | append: entry.category.value | append: ' ' | append: entry.product_model.value | json }}
+            "searchText": {{ entry.title.value | append: ' ' | append: description_text | append: ' ' | append: product_search_text | append: ' ' | append: entry.category.value | append: ' ' | append: entry.product_model.value | json }}
           }
         {%- endif -%}
       {%- endfor -%}
@@ -320,6 +321,7 @@
           {%- unless first_item -%},{%- endunless -%}
           {%- assign first_item = false -%}
           {%- capture product_search_text -%}{% render 'help-center-product-search-text', handles: entry.product_model.value %}{%- endcapture -%}
+          {%- assign description_text = entry.description.value | strip_html -%}
           {
             "type": "manual",
             "typeLabel": {{ 'help_center.type_manual' | t | json }},
@@ -329,7 +331,7 @@
             "version": {{ entry.version.value | default: '' | json }},
             "category": {{ entry.category.value | default: '' | json }},
             "productModel": {{ entry.product_model.value | default: '' | json }},
-            "searchText": {{ entry.title.value | append: ' ' | append: entry.description.value | append: ' ' | append: entry.version.value | append: ' ' | append: product_search_text | append: ' ' | append: entry.category.value | append: ' ' | append: entry.product_model.value | json }}
+            "searchText": {{ entry.title.value | append: ' ' | append: description_text | append: ' ' | append: entry.version.value | append: ' ' | append: product_search_text | append: ' ' | append: entry.category.value | append: ' ' | append: entry.product_model.value | json }}
           }
         {%- endif -%}
       {%- endfor -%}
@@ -340,6 +342,7 @@
           {%- capture body_html -%}{{ entry.release_notes | metafield_tag }}{%- endcapture -%}
           {%- assign release_text = entry.release_notes | metafield_text -%}
           {%- capture product_search_text -%}{% render 'help-center-product-search-text', handles: entry.product_model.value %}{%- endcapture -%}
+          {%- assign compatible_text = entry.compatible_products.value | strip_html -%}
           {
             "type": "firmware",
             "typeLabel": {{ 'help_center.type_firmware' | t | json }},
@@ -349,7 +352,7 @@
             "compatibleProducts": {{ entry.compatible_products.value | default: '' | json }},
             "productModel": {{ entry.product_model.value | default: '' | json }},
             "bodyHtml": {{ body_html | json }},
-            "searchText": {{ entry.title.value | append: ' ' | append: entry.version.value | append: ' ' | append: release_text | append: ' ' | append: entry.compatible_products.value | append: ' ' | append: product_search_text | append: ' ' | append: entry.product_model.value | json }}
+            "searchText": {{ entry.title.value | append: ' ' | append: entry.version.value | append: ' ' | append: release_text | append: ' ' | append: compatible_text | append: ' ' | append: product_search_text | append: ' ' | append: entry.product_model.value | json }}
           }
         {%- endif -%}
       {%- endfor -%}

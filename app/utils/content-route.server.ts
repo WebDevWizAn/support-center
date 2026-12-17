@@ -2,11 +2,14 @@ import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
 } from "react-router";
+import { redirect } from "react-router";
 import { authenticate } from "../shopify.server";
 import {
   getLocalizedContentType,
   type ContentTypeKey,
 } from "../models/content-types";
+import { loadProductContent } from "./product-content.server";
+import { entryIncludesProduct } from "./products.shared";
 import { getSessionLocale } from "../i18n/index.server";
 import { createTranslator } from "../i18n/translator";
 import {
@@ -24,12 +27,41 @@ export async function contentLoader(
   const { admin, session } = await authenticate.admin(request);
   const locale = getSessionLocale(session, request);
   const config = getLocalizedContentType(contentKey, locale);
+  const productHandle = new URL(request.url).searchParams.get("product") ?? "";
 
-  // 非分类页面时，额外加载分类列表供下拉选择器使用
+  if (contentKey !== "category" && !productHandle) {
+    throw redirect("/app");
+  }
+
+  // 非标签页面时，额外加载标签列表供下拉选择器使用
   const needCategories = contentKey !== "category";
   const categoryConfig = needCategories
     ? getLocalizedContentType("category", locale)
     : null;
+
+  if (productHandle && contentKey !== "category") {
+    const [{ products, groups }, categories] = await Promise.all([
+      loadProductContent(admin, locale),
+      categoryConfig ? listMetaobjects(admin, categoryConfig) : Promise.resolve([]),
+    ]);
+    const product = products.find((item) => item.handle === productHandle) ?? {
+      id: "",
+      title: productHandle,
+      handle: productHandle,
+    };
+    const tabCounts = Object.fromEntries(
+      groups.map((group) => [
+        group.key,
+        group.entries.filter((entry) =>
+          entryIncludesProduct(entry.fields.product_model ?? "", product),
+        ).length,
+      ]),
+    );
+    const entries =
+      groups.find((group) => group.key === contentKey)?.entries ?? [];
+
+    return { config, entries, products, categories, locale, tabCounts };
+  }
 
   const [entries, products, categories] = await Promise.all([
     listMetaobjects(admin, config),
@@ -43,6 +75,7 @@ export async function contentLoader(
     products,
     categories,
     locale,
+    tabCounts: null as Record<string, number> | null,
   };
 }
 
