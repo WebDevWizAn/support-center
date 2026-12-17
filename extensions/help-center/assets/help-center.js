@@ -120,10 +120,10 @@
       };
 
       this.searchPlaceholder =
-        root.dataset.searchPlaceholder || "Search for support";
-      this.emptyText = root.dataset.emptyText || "No matching content found.";
+        root.dataset.searchPlaceholder || "搜索支持内容";
+      this.emptyText = root.dataset.emptyText || "未找到匹配的内容。";
       this.noProductsText =
-        root.dataset.noProductsText || "No support products found.";
+        root.dataset.noProductsText || "未找到支持产品。";
 
       const i18nNode = root.querySelector("[data-help-center-i18n]");
       this.i18n = i18nNode
@@ -167,7 +167,7 @@
         tabs.push({
           id: "video",
           types: ["video"],
-          label: this.i18n.tabVideos || "Video Tutorials",
+          label: this.i18n.tabVideos || "视频教程",
           icon: "video",
         });
       }
@@ -176,7 +176,7 @@
         tabs.push({
           id: "faq",
           types: ["faq"],
-          label: this.i18n.tabFaq || "FAQ",
+          label: this.i18n.tabFaq || "常见问题",
           icon: "faq",
         });
       }
@@ -185,7 +185,7 @@
         tabs.push({
           id: "tutorial",
           types: ["tutorial"],
-          label: this.i18n.tabTutorials || "Tutorials",
+          label: this.i18n.tabTutorials || "图文教程",
           icon: "tutorial",
         });
       }
@@ -194,7 +194,7 @@
         tabs.push({
           id: "troubleshooting",
           types: ["troubleshooting"],
-          label: this.i18n.tabTroubleshooting || "Troubleshooting",
+          label: this.i18n.tabTroubleshooting || "故障排查",
           icon: "troubleshooting",
         });
       }
@@ -206,7 +206,7 @@
             ...(this.showFlags.manual ? ["manual"] : []),
             ...(this.showFlags.firmware ? ["firmware"] : []),
           ],
-          label: this.i18n.tabDownload || "Download",
+          label: this.i18n.tabDownload || "下载",
           icon: "download",
         });
       }
@@ -413,7 +413,7 @@
 
         if (this.view === "search" && this.detailTitle) {
           this.detailTitle.textContent = interpolate(
-            this.i18n.searchResultsFor || 'Search results for "{{ query }}"',
+            this.i18n.searchResultsFor || '搜索 "{{ query }}" 的结果',
             { query: this.searchQuery },
           );
         }
@@ -493,7 +493,7 @@
       }
 
       this.subcategoryNav.hidden = false;
-      const allLabel = this.i18n.subcategoryAll || "All";
+      const allLabel = this.i18n.subcategoryAll || "全部";
 
       this.subcategoryNav.innerHTML = [
         `<button type="button" class="help-center__subcategory${this.activeCategory === "all" ? " is-active" : ""}" data-subcategory="all">${escapeHtml(allLabel)}</button>`,
@@ -526,8 +526,8 @@
       if (showManual && showFirmware) {
         this.anchors.hidden = false;
         this.anchors.innerHTML = `
-          <button type="button" class="help-center__anchor" data-anchor="help-center-manual">${escapeHtml(this.i18n.sectionManual || "Manual")}</button>
-          <button type="button" class="help-center__anchor" data-anchor="help-center-firmware">${escapeHtml(this.i18n.sectionFirmware || "Firmware")}</button>
+          <button type="button" class="help-center__anchor" data-anchor="help-center-manual">${escapeHtml(this.i18n.sectionManual || "产品手册")}</button>
+          <button type="button" class="help-center__anchor" data-anchor="help-center-firmware">${escapeHtml(this.i18n.sectionFirmware || "固件")}</button>
         `;
         this.anchors.querySelectorAll("[data-anchor]").forEach((button) => {
           button.addEventListener("click", () => {
@@ -576,7 +576,7 @@
 
       if (allTabItems.length === 0) {
         this.results.innerHTML = this.renderEmptyState(
-          this.i18n.noContentYet || "No content yet.",
+          this.i18n.noContentYet || "该分类暂无内容。",
         );
         return;
       }
@@ -684,7 +684,7 @@
       if (manuals.length > 0) {
         sections.push(`
           <section class="help-center__result-group" id="help-center-manual">
-            <h2 class="help-center__result-group-title">${escapeHtml(this.i18n.sectionManual || "Manual")}</h2>
+            <h2 class="help-center__result-group-title">${escapeHtml(this.i18n.sectionManual || "产品手册")}</h2>
             ${manuals
               .map(
                 (item) => `
@@ -696,7 +696,7 @@
                   </div>
                   ${
                     item.fileUrl
-                      ? `<a class="help-center__download-btn" href="${escapeHtml(item.fileUrl)}" target="_blank" rel="noopener">${escapeHtml(this.i18n.downloadManual || "Download")}</a>`
+                      ? `<a class="help-center__download-btn" href="${escapeHtml(item.fileUrl)}" target="_blank" rel="noopener">${escapeHtml(this.i18n.downloadManual || "下载手册")}</a>`
                       : ""
                   }
                 </article>
@@ -710,7 +710,7 @@
       if (firmware.length > 0) {
         sections.push(`
           <section class="help-center__result-group" id="help-center-firmware">
-            <h2 class="help-center__result-group-title">${escapeHtml(this.i18n.sectionFirmware || "Firmware")}</h2>
+            <h2 class="help-center__result-group-title">${escapeHtml(this.i18n.sectionFirmware || "固件")}</h2>
             ${firmware
               .map(
                 (item) => `
@@ -726,7 +726,7 @@
                   </div>
                   ${
                     item.fileUrl
-                      ? `<a class="help-center__download-btn" href="${escapeHtml(item.fileUrl)}" target="_blank" rel="noopener">${escapeHtml(this.i18n.downloadFirmware || "Download")}</a>`
+                      ? `<a class="help-center__download-btn" href="${escapeHtml(item.fileUrl)}" target="_blank" rel="noopener">${escapeHtml(this.i18n.downloadFirmware || "下载固件")}</a>`
                       : ""
                   }
                 </article>
@@ -806,7 +806,7 @@
           ${item.description ? `<p>${escapeHtml(item.description)}</p>` : ""}
           ${
             item.fileUrl
-              ? `<a class="help-center__download-btn" href="${escapeHtml(item.fileUrl)}" target="_blank" rel="noopener">${escapeHtml(this.i18n.downloadManual || "Download")}</a>`
+              ? `<a class="help-center__download-btn" href="${escapeHtml(item.fileUrl)}" target="_blank" rel="noopener">${escapeHtml(this.i18n.downloadManual || "下载手册")}</a>`
               : ""
           }
         </article>
@@ -946,7 +946,7 @@
               this.searchQuery = this.detailQuery.trim();
               if (this.detailTitle) {
                 this.detailTitle.textContent = interpolate(
-                  this.i18n.searchResultsFor || 'Search results for "{{ query }}"',
+                  this.i18n.searchResultsFor || '搜索 "{{ query }}" 的结果',
                   { query: this.searchQuery },
                 );
               }
@@ -965,7 +965,7 @@
           this.searchQuery = this.detailQuery.trim();
           if (this.detailTitle) {
             this.detailTitle.textContent = interpolate(
-              this.i18n.searchResultsFor || 'Search results for "{{ query }}"',
+              this.i18n.searchResultsFor || '搜索 "{{ query }}" 的结果',
               { query: this.searchQuery },
             );
           }

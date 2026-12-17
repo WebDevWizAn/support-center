@@ -28,13 +28,13 @@ export default function Auth() {
 
   return (
     <AppProvider embedded={false}>
-      <s-page heading="Log in" inlineSize="small">
+      <s-page heading="登录" inlineSize="small">
         <s-section>
           <Form method="post">
             <s-stack gap="base">
               <s-text-field
                 name="shop"
-                label="Shop domain"
+                label="店铺域名"
                 details="example.myshopify.com"
                 value={shop}
                 error={errors.shop}
@@ -47,7 +47,7 @@ export default function Auth() {
                 }}
               />
               <s-button variant="primary" type="submit">
-                Log in
+                登录
               </s-button>
             </s-stack>
           </Form>

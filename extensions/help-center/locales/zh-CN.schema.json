@@ -42,7 +42,7 @@
         "label": "背景色"
       },
       "color_hero_background": {
-        "label": "Hero 背景色"
+        "label": "头图背景色"
       },
       "color_text": {
         "label": "文字颜色"
@@ -72,7 +72,7 @@
         "content": "内容显示"
       },
       "show_faq": {
-        "label": "显示 FAQ"
+        "label": "显示常见问题"
       },
       "show_videos": {
         "label": "显示视频教程"

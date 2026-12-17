@@ -1,102 +1,102 @@
 {
   "help_center": {
-    "name": "Help Center",
+    "name": "帮助中心",
     "settings": {
       "heading": {
-        "label": "Heading",
-        "default": "Help Center"
+        "label": "标题",
+        "default": "帮助中心"
       },
       "subheading": {
-        "label": "Subheading",
-        "default": "Solve a problem, read expert tips & guides, and get faster support."
+        "label": "副标题",
+        "default": "解决问题、阅读专家技巧与指南，更快获得支持。"
       },
       "product_support_heading": {
-        "label": "Product support heading",
-        "default": "Product Support"
+        "label": "产品支持标题",
+        "default": "产品支持"
       },
       "search_placeholder": {
-        "label": "Search placeholder",
-        "default": "Search for support"
+        "label": "搜索框占位文字",
+        "default": "搜索支持内容"
       },
       "empty_text": {
-        "label": "Empty state text",
-        "default": "No matching content found."
+        "label": "无结果提示",
+        "default": "未找到匹配的内容。"
       },
       "no_products_text": {
-        "label": "No products text",
-        "default": "No support products found."
+        "label": "无产品提示",
+        "default": "未找到支持产品。"
       },
       "products_header": {
-        "content": "Products"
+        "content": "产品"
       },
       "products": {
-        "label": "Support products"
+        "label": "支持产品"
       },
       "products_info": {
-        "content": "Choose which products appear on the support home page. Leave empty to show all products that have linked support content."
+        "content": "选择要在支持中心首页展示的产品。留空则自动显示所有已关联支持内容的产品。"
       },
       "colors_header": {
-        "content": "Colors"
+        "content": "配色"
       },
       "color_background": {
-        "label": "Background"
+        "label": "背景色"
       },
       "color_hero_background": {
-        "label": "Hero background"
+        "label": "头图背景色"
       },
       "color_text": {
-        "label": "Text"
+        "label": "文字颜色"
       },
       "color_muted": {
-        "label": "Muted text"
+        "label": "次要文字颜色"
       },
       "color_accent": {
-        "label": "Accent"
+        "label": "强调色"
       },
       "color_accent_text": {
-        "label": "Accent text"
+        "label": "强调色文字"
       },
       "color_search_button": {
-        "label": "Search button"
+        "label": "搜索按钮颜色"
       },
       "color_card_background": {
-        "label": "Card background"
+        "label": "卡片背景"
       },
       "color_border": {
-        "label": "Border"
+        "label": "边框颜色"
       },
       "color_input_background": {
-        "label": "Input background"
+        "label": "输入框背景"
       },
       "content_header": {
-        "content": "Content"
+        "content": "内容显示"
       },
       "show_faq": {
-        "label": "Show FAQ"
+        "label": "显示常见问题"
       },
       "show_videos": {
-        "label": "Show Video Tutorials"
+        "label": "显示视频教程"
       },
       "show_tutorials": {
-        "label": "Show Tutorials"
+        "label": "显示图文教程"
       },
       "show_troubleshooting": {
-        "label": "Show Troubleshooting"
+        "label": "显示故障排查"
       },
       "show_manuals": {
-        "label": "Show Manuals"
+        "label": "显示产品手册"
       },
       "show_firmware": {
-        "label": "Show Firmware"
+        "label": "显示固件"
       },
       "spacing_header": {
-        "content": "Spacing"
+        "content": "间距"
       },
       "padding_top": {
-        "label": "Padding top"
+        "label": "顶部填充"
       },
       "padding_bottom": {
-        "label": "Padding bottom"
+        "label": "底部填充"
       }
     }
   }

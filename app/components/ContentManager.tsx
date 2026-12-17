@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useFetcher, useNavigate } from "react-router";
-import { Modal, TitleBar, useAppBridge } from "@shopify/app-bridge-react";
+import { useAppBridge } from "@shopify/app-bridge-react";
 import type { ContentTypeConfig, ContentTypeKey, FieldConfig } from "../models/content-types";
 import { CONTENT_TAB_KEYS, getLocalizedContentType } from "../models/content-types";
 import type { MetaobjectEntry } from "../utils/metaobjects.server";
@@ -127,41 +127,27 @@ function CategorySelectField({
   const categoryNames = getPublishedCategoryNames(categories);
 
   return (
-    <s-stack gap="small">
-      <s-text type="strong">{field.label}</s-text>
-      <select
-        value={value}
-        onChange={(event) => {
-          onChange(field.key, event.target.value);
-        }}
-        style={{
-          width: "100%",
-          padding: "8px 12px",
-          fontSize: "14px",
-          lineHeight: "20px",
-          border: "1px solid var(--s-color-border-base, #8a8a8a)",
-          borderRadius: "8px",
-          backgroundColor: "var(--s-color-bg-fill, #fff)",
-          color: "var(--s-color-text-base, #1a1a1a)",
-          appearance: "auto",
-          cursor: "pointer",
-        }}
-      >
-        <option value="">{t("common.selectCategory")}</option>
-        {categoryNames.map((name) => (
-          <option key={name} value={name}>
-            {name}
-          </option>
-        ))}
-      </select>
-      {categoryNames.length === 0 && (
-        <s-text tone="neutral">{t("common.categoriesHint")}</s-text>
-      )}
-    </s-stack>
+    <s-select
+      label={field.label}
+      name={field.key}
+      value={value}
+      placeholder={t("common.selectCategory")}
+      details={
+        categoryNames.length === 0 ? t("common.categoriesHint") : undefined
+      }
+      onChange={(event) => {
+        onChange(field.key, readFieldValue(event.currentTarget as FieldElement));
+      }}
+    >
+      <s-option value="">{t("common.selectCategory")}</s-option>
+      {categoryNames.map((name) => (
+        <s-option key={name} value={name}>
+          {name}
+        </s-option>
+      ))}
+    </s-select>
   );
 }
-
-import { useRef } from "react";
 
 function RichTextEditor({
   label,
@@ -174,10 +160,17 @@ function RichTextEditor({
   onChange: (value: string) => void;
   required?: boolean;
 }) {
+  const { t } = useI18n();
+  const editorDomId = useId().replace(/:/g, "");
+  const toolbarPrefix = `editor-cmd-${editorDomId}`;
   const editorRef = useRef<HTMLDivElement>(null);
   const [isHtmlMode, setIsHtmlMode] = useState(false);
   const [htmlValue, setHtmlValue] = useState(value);
   const localValueRef = useRef(value);
+  const [widthTarget, setWidthTarget] = useState<HTMLElement | null>(null);
+  const [widthValue, setWidthValue] = useState("100%");
+  const [widthMode, setWidthMode] = useState<"size" | "max">("size");
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   // 选区保存 Ref
   const savedRangeRef = useRef<Range | null>(null);
@@ -397,7 +390,6 @@ function RichTextEditor({
   };
 
   // Shopify 媒体文件选择器状态
-  const [showPicker, setShowPicker] = useState(false);
   const [pickerType, setPickerType] = useState<"image" | "video">("image");
   const [pickerFiles, setPickerFiles] = useState<any[]>([]);
   const [pickerLoading, setPickerLoading] = useState(false);
@@ -470,11 +462,10 @@ function RichTextEditor({
     }
   };
 
-  const handleTextAreaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const val = e.target.value;
-    localValueRef.current = val; // 标记此更新由代码编辑器内部变更引起
-    setHtmlValue(val);
-    onChange(val);
+  const handleTextAreaChange = (nextValue: string) => {
+    localValueRef.current = nextValue;
+    setHtmlValue(nextValue);
+    onChange(nextValue);
   };
 
   // 手动操作 DOM 切换内联样式（加粗/斜体/下划线）
@@ -730,7 +721,7 @@ function RichTextEditor({
 
     insertHtmlAtCursor(finalHtml);
     handleEditorInput();
-    setShowPicker(false);
+    setPickerOpen(false);
   };
   // 1. 直传并注册 Shopify CDN 资源的全套逻辑
   const uploadFileToShopify = async (file: File): Promise<string> => {
@@ -866,23 +857,22 @@ function RichTextEditor({
     }
   };
 
-  const insertImage = () => {
-    setPickerType("image");
+  const openMediaPicker = (type: "image" | "video") => {
+    saveSelection("picker");
+    setPickerType(type);
     setPickerFiles([]);
     setPickerSearch("");
     setPickerCursor(null);
-    setShowPicker(true);
-    // 延迟 50ms 触发，让弹窗先唤起，防 UI 阻塞感
-    setTimeout(() => loadPickerFiles("image", "", null, false), 50);
+    setPickerOpen(true);
+    setTimeout(() => loadPickerFiles(type, "", null, false), 50);
+  };
+
+  const insertImage = () => {
+    openMediaPicker("image");
   };
 
   const insertVideo = () => {
-    setPickerType("video");
-    setPickerFiles([]);
-    setPickerSearch("");
-    setPickerCursor(null);
-    setShowPicker(true);
-    setTimeout(() => loadPickerFiles("video", "", null, false), 50);
+    openMediaPicker("video");
   };
 
   // 列表插入与脱离控制器（原生 Range 稳定版）
@@ -1000,452 +990,311 @@ function RichTextEditor({
   const handleEditorClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
 
+    const openWidthEditor = (
+      element: HTMLElement,
+      current: string,
+      mode: "size" | "max",
+    ) => {
+      e.preventDefault();
+      setWidthTarget(element);
+      setWidthValue(current);
+      setWidthMode(mode);
+    };
+
     // 点击图片
     if (target.tagName === "IMG") {
-      e.preventDefault();
-      const currentWidth = target.style.width || target.getAttribute("width") || "100%";
-      const newWidth = prompt("请输入图片宽度（例如 100%, 50%, 400px, 300 等）：", currentWidth);
-      if (newWidth !== null) {
-        target.style.width = newWidth;
-        target.style.height = "auto"; // 锁宽高比
-        handleEditorInput();
-      }
+      openWidthEditor(
+        target,
+        target.style.width || target.getAttribute("width") || "100%",
+        "size",
+      );
       return;
     }
 
     // 点击视频
     if (target.tagName === "VIDEO") {
-      e.preventDefault();
-      const currentWidth = target.style.width || target.getAttribute("width") || "100%";
-      const newWidth = prompt("请输入视频宽度（例如 100%, 50%, 600px, 400 等）：", currentWidth);
-      if (newWidth !== null) {
-        target.style.width = newWidth;
-        target.style.height = "auto";
-        handleEditorInput();
-      }
+      openWidthEditor(
+        target,
+        target.style.width || target.getAttribute("width") || "100%",
+        "size",
+      );
       return;
     }
 
     // 点击外链 YouTube 视频包装容器
     const videoWrapper = target.closest(".editor-video-wrapper") as HTMLElement | null;
     if (videoWrapper) {
-      e.preventDefault();
-      const currentWidth = videoWrapper.style.maxWidth || "100%";
-      const newWidth = prompt("请输入视频容器最大宽度（例如 100%, 600px, 500 等）：", currentWidth);
-      if (newWidth !== null) {
-        videoWrapper.style.maxWidth = newWidth;
-        handleEditorInput();
-      }
-      return;
+      openWidthEditor(videoWrapper, videoWrapper.style.maxWidth || "100%", "max");
     }
   };
 
+  const applyWidth = () => {
+    if (widthTarget) {
+      if (widthMode === "max") {
+        widthTarget.style.maxWidth = widthValue;
+      } else {
+        widthTarget.style.width = widthValue;
+        widthTarget.style.height = "auto";
+      }
+      handleEditorInput();
+    }
+    setWidthTarget(null);
+  };
+
+  const readDroppedFile = (target: EventTarget | null) => {
+    const files = (target as (HTMLElement & { files?: readonly File[] }) | null)
+      ?.files;
+    return files?.[0];
+  };
+
   return (
-    <div style={{
-      border: "1px solid var(--s-color-border-base, #e3e3e3)",
-      borderRadius: "8px",
-      backgroundColor: "var(--s-color-bg-fill, #fff)",
-      display: "flex",
-      flexDirection: "column",
-      minHeight: "320px",
-      fontFamily: "Inter, sans-serif",
-      boxShadow: "0 1px 3px rgba(0, 0, 0, 0.05)"
-    }}>
-      <div style={{
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        padding: "8px 12px",
-        borderBottom: "1px solid var(--s-color-border-base, #e3e3e3)",
-        backgroundColor: "#f9f9f9",
-        borderTopLeftRadius: "8px",
-        borderTopRightRadius: "8px",
-      }}>
-        <span style={{ fontSize: "13px", fontWeight: 600, color: "#1a1a1a" }}>
-          {label} {required && <span style={{ color: "#d72c0d" }}>*</span>}
-        </span>
-        <button
+    <s-stack gap="small">
+      <s-stack direction="inline" gap="small" alignItems="center">
+        <s-text type="strong">
+          {label}
+          {required ? " *" : ""}
+        </s-text>
+        <s-button
+          variant="secondary"
           type="button"
-          onClick={() => setIsHtmlMode(!isHtmlMode)}
-          style={{
-            padding: "4px 8px",
-            fontSize: "12px",
-            border: "1px solid #ccc",
-            borderRadius: "4px",
-            background: "#fff",
-            cursor: "pointer",
-            color: "#616161"
-          }}
+          onClick={() => setIsHtmlMode((current) => !current)}
         >
-          {isHtmlMode ? "可视化编辑器" : "HTML代码模式"}
-        </button>
-      </div>
+          {isHtmlMode
+            ? t("contentManager.editorVisual")
+            : t("contentManager.editorHtml")}
+        </s-button>
+      </s-stack>
 
-      {!isHtmlMode && (
-        <div style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: "4px",
-          padding: "6px 12px",
-          borderBottom: "1px solid var(--s-color-border-base, #e3e3e3)",
-          backgroundColor: "#f4f4f4",
-          alignItems: "center"
-        }}>
-          <span onMouseDown={(e) => { e.preventDefault(); execCmd("bold"); }} style={btnStyle} title="加粗"><b>B</b></span>
-          <span onMouseDown={(e) => { e.preventDefault(); execCmd("italic"); }} style={btnStyle} title="斜体"><i>I</i></span>
-          <span onMouseDown={(e) => { e.preventDefault(); execCmd("underline"); }} style={btnStyle} title="下划线"><u>U</u></span>
-          <div style={divStyle} />
-          <span onMouseDown={(e) => { e.preventDefault(); execCmd("formatBlock", "<h3>"); }} style={btnStyle} title="标题3">H3</span>
-          <span onMouseDown={(e) => { e.preventDefault(); execCmd("formatBlock", "<p>"); }} style={btnStyle} title="段落">P</span>
-          <span onMouseDown={(e) => { e.preventDefault(); insertList(); }} style={btnStyle} title="列表">• 列表</span>
-          <div style={divStyle} />
-          <span onMouseDown={(e) => { e.preventDefault(); insertImage(); }} style={btnStyle} title="图片">
-            <svg style={icoStyle} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <rect x="3" y="3" width="18" height="18" rx="2"></rect>
-              <circle cx="8.5" cy="8.5" r="1.5"></circle>
-              <polyline points="21 15 16 10 5 21"></polyline>
-            </svg>
-            图片
-          </span>
-          <span onMouseDown={(e) => { e.preventDefault(); insertVideo(); }} style={btnStyle} title="视频">
-            <svg style={icoStyle} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <polygon points="23 7 16 12 23 17 23 7"></polygon>
-              <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
-            </svg>
-            视频
-          </span>
-        </div>
-      )}
-
-      <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
-        {isHtmlMode ? (
-          <textarea
-            value={htmlValue}
-            onChange={handleTextAreaChange}
-            placeholder="请在此输入富文本 HTML 代码..."
-            style={{
-              flex: 1,
-              width: "100%",
-              minHeight: "260px",
-              padding: "12px",
-              fontSize: "13px",
-              fontFamily: "monospace",
-              border: "none",
-              outline: "none",
-              resize: "vertical",
-              borderBottomLeftRadius: "8px",
-              borderBottomRightRadius: "8px",
-              boxSizing: "border-box"
-            }}
-          />
-        ) : (
+      {isHtmlMode ? (
+        <s-text-area
+          label={label}
+          labelAccessibilityVisibility="exclusive"
+          value={htmlValue}
+          rows={12}
+          required={required}
+          placeholder={t("contentManager.editorHtmlPlaceholder")}
+          onInput={(event) => {
+            handleTextAreaChange(
+              readFieldValue(event.currentTarget as FieldElement),
+            );
+          }}
+        />
+      ) : (
+        <s-stack gap="small">
           <div
-            ref={editorRef}
-            contentEditable
-            onInput={handleEditorInput}
-            onPaste={handlePaste}
-            onClick={(e) => { handleEditorClick(e); saveSelection("click"); }}
-            onMouseUp={() => saveSelection("mouseup")}
-            onKeyUp={() => saveSelection("keyup")}
-            style={{
-              flex: 1,
-              minHeight: "260px",
-              padding: "12px",
-              fontSize: "14px",
-              lineHeight: "1.6",
-              outline: "none",
-              backgroundColor: "#fff",
-              borderBottomLeftRadius: "8px",
-              borderBottomRightRadius: "8px",
-              overflowY: "auto",
-              boxSizing: "border-box"
+            onMouseDown={(event) => {
+              const host = event.target instanceof HTMLElement ? event.target : null;
+              const commandId = host?.id ?? "";
+              if (!commandId.startsWith(toolbarPrefix)) return;
+              event.preventDefault();
+              if (commandId.endsWith("-bold")) execCmd("bold");
+              else if (commandId.endsWith("-italic")) execCmd("italic");
+              else if (commandId.endsWith("-underline")) execCmd("underline");
+              else if (commandId.endsWith("-heading")) execCmd("formatBlock", "<h3>");
+              else if (commandId.endsWith("-paragraph")) execCmd("formatBlock", "<p>");
+              else if (commandId.endsWith("-list")) insertList();
+              else if (commandId.endsWith("-image")) insertImage();
+              else if (commandId.endsWith("-video")) insertVideo();
             }}
-          />
-        )}
-      </div>
-
-      {showPicker && (
-        <div style={{
-          position: "fixed",
-          inset: 0,
-          backgroundColor: "rgba(0,0,0,0.6)",
-          zIndex: 999999,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          fontFamily: "Inter, sans-serif"
-        }}>
-          <div style={{
-            width: "min(90vw, 760px)",
-            backgroundColor: "#fff",
-            borderRadius: "12px",
-            boxShadow: "0 10px 30px rgba(0,0,0,0.15)",
-            display: "flex",
-            flexDirection: "column",
-            maxHeight: "85vh",
-            overflow: "hidden"
-          }}>
-            {/* 头部 */}
-            <div style={{
-              padding: "16px 20px",
-              borderBottom: "1px solid #eee",
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center"
-            }}>
-              <span style={{ fontWeight: 600, fontSize: "16px", color: "#1a1a1a" }}>
-                {pickerType === "image" ? "选择 Shopify 图片 (Images)" : "选择 Shopify 视频 (Videos)"}
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowPicker(false)}
-                style={{
-                  border: "none",
-                  background: "none",
-                  fontSize: "20px",
-                  cursor: "pointer",
-                  color: "#999"
-                }}
-              >
-                &times;
-              </button>
-            </div>
-
-            {/* 本地拖拽/上传辅助带 */}
-            <div style={{
-              padding: "12px 20px",
-              background: "#fafafa",
-              borderBottom: "1px solid #eee",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: "12px"
-            }}>
-              <span style={{ fontSize: "13px", color: "#666" }}>
-                💡 也可以直接上传本地文件到 Shopify 媒体库中：
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  const input = document.createElement("input");
-                  input.type = "file";
-                  input.accept = pickerType === "image" ? "image/*" : "video/*";
-                  input.onchange = (e) => {
-                    const file = (e.target as HTMLInputElement).files?.[0];
-                    if (file) {
-                      setShowPicker(false); // 先关闭弹窗，交给即时预览引擎处理
-                      processFileAndInsert(file);
-                    }
-                  };
-                  input.click();
-                }}
-                style={{
-                  padding: "6px 12px",
-                  backgroundColor: "#008060",
-                  color: "#fff",
-                  border: "none",
-                  borderRadius: "4px",
-                  cursor: "pointer",
-                  fontSize: "13px",
-                  fontWeight: 500
-                }}
-              >
-                上传本地文件
-              </button>
-            </div>
-
-            {/* 搜索框 */}
-            <div style={{ padding: "12px 20px", borderBottom: "1px solid #eee" }}>
-              <input
-                type="text"
-                value={pickerSearch}
-                onChange={(e) => {
-                  setPickerSearch(e.target.value);
-                  loadPickerFiles(pickerType, e.target.value, null, false);
-                }}
-                placeholder="🔍 按文件名或 Alt 标签检索 Shopify 媒体库..."
-                style={{
-                  width: "100%",
-                  padding: "8px 12px",
-                  borderRadius: "6px",
-                  border: "1px solid #ccc",
-                  outline: "none",
-                  fontSize: "13px",
-                  boxSizing: "border-box"
-                }}
-              />
-            </div>
-
-            {/* 媒体列表 */}
-            <div style={{ flex: 1, overflowY: "auto", padding: "20px" }}>
-              {pickerLoading && pickerFiles.length === 0 ? (
-                <div style={{ textAlign: "center", padding: "40px", color: "#8c8c8c", fontSize: "14px" }}>
-                  正在连接 Shopify 媒体库，检索数据...
-                </div>
-              ) : pickerFiles.length === 0 ? (
-                <div style={{ textAlign: "center", padding: "40px", color: "#8c8c8c", fontSize: "14px" }}>
-                  没有在您的 Shopify 后台检索到相匹配的已存{pickerType === "image" ? "图片" : "视频"}。
-                </div>
-              ) : (
-                <div>
-                  <div style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fill, minmax(110px, 1fr))",
-                    gap: "12px"
-                  }}>
-                    {pickerFiles.map((item, idx) => (
-                      <div
-                        key={idx}
-                        onClick={() => selectPickerFile(item)}
-                        style={{
-                          border: "1px solid #eee",
-                          borderRadius: "8px",
-                          overflow: "hidden",
-                          aspectRatio: "1/1",
-                          cursor: "pointer",
-                          position: "relative",
-                          backgroundColor: "#fcfcfc",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          transition: "all 0.2s ease"
-                        }}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.borderColor = "#008060";
-                          e.currentTarget.style.boxShadow = "0 4px 12px rgba(0,0,0,0.08)";
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.borderColor = "#eee";
-                          e.currentTarget.style.boxShadow = "none";
-                        }}
-                      >
-                        {pickerType === "image" ? (
-                          <img
-                            src={item.previewUrl}
-                            alt={item.alt}
-                            style={{
-                              maxWidth: "90%",
-                              maxHeight: "90%",
-                              objectFit: "contain"
-                            }}
-                          />
-                        ) : (
-                          <div style={{ position: "relative", width: "100%", height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
-                            {item.previewUrl ? (
-                              <img
-                                src={item.previewUrl}
-                                alt="video preview"
-                                style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                              />
-                            ) : (
-                              <svg style={{ width: "32px", height: "32px", color: "#8c8c8c" }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                <polygon points="23 7 16 12 23 17 23 7"></polygon>
-                                <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
-                              </svg>
-                            )}
-                            <span style={{
-                              position: "absolute",
-                              bottom: 0,
-                              left: 0,
-                              right: 0,
-                              background: "rgba(0,0,0,0.6)",
-                              color: "#fff",
-                              fontSize: "10px",
-                              padding: "2px 4px",
-                              textAlign: "center",
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                              whiteSpace: "nowrap"
-                            }}>
-                              Video
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* 翻页按钮 */}
-                  {pickerHasNext && (
-                    <div style={{ textAlign: "center", marginTop: "20px" }}>
-                      <button
-                        type="button"
-                        onClick={() => loadPickerFiles(pickerType, pickerSearch, pickerCursor, true)}
-                        disabled={pickerLoading}
-                        style={{
-                          padding: "8px 16px",
-                          backgroundColor: "#fff",
-                          border: "1px solid #ccc",
-                          borderRadius: "6px",
-                          cursor: "pointer",
-                          fontSize: "13px",
-                          color: "#333",
-                          fontWeight: 500
-                        }}
-                      >
-                        {pickerLoading ? "加载中..." : "加载更多 / Load More"}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* 底部 */}
-            <div style={{
-              padding: "12px 20px",
-              borderTop: "1px solid #eee",
-              display: "flex",
-              justifyContent: "flex-end",
-              background: "#fafafa"
-            }}>
-              <button
-                type="button"
-                onClick={() => setShowPicker(false)}
-                style={{
-                  padding: "8px 16px",
-                  border: "1px solid #ccc",
-                  borderRadius: "6px",
-                  background: "#fff",
-                  cursor: "pointer",
-                  fontSize: "13px"
-                }}
-              >
-                取消
-              </button>
-            </div>
+          >
+            <s-stack direction="inline" gap="small">
+              <s-button id={`${toolbarPrefix}-bold`} variant="tertiary" type="button">
+                {t("contentManager.editorBold")}
+              </s-button>
+              <s-button id={`${toolbarPrefix}-italic`} variant="tertiary" type="button">
+                {t("contentManager.editorItalic")}
+              </s-button>
+              <s-button id={`${toolbarPrefix}-underline`} variant="tertiary" type="button">
+                {t("contentManager.editorUnderline")}
+              </s-button>
+              <s-button id={`${toolbarPrefix}-heading`} variant="tertiary" type="button">
+                {t("contentManager.editorHeading")}
+              </s-button>
+              <s-button id={`${toolbarPrefix}-paragraph`} variant="tertiary" type="button">
+                {t("contentManager.editorParagraph")}
+              </s-button>
+              <s-button id={`${toolbarPrefix}-list`} variant="tertiary" type="button">
+                {t("contentManager.editorList")}
+              </s-button>
+              <s-button id={`${toolbarPrefix}-image`} variant="tertiary" type="button">
+                {t("contentManager.editorImage")}
+              </s-button>
+              <s-button id={`${toolbarPrefix}-video`} variant="tertiary" type="button">
+                {t("contentManager.editorVideo")}
+              </s-button>
+            </s-stack>
           </div>
-        </div>
+          <s-box
+            padding="base"
+            borderWidth="base"
+            borderColor="base"
+            borderRadius="base"
+          >
+            <div
+              ref={editorRef}
+              contentEditable
+              role="textbox"
+              aria-multiline="true"
+              aria-label={label}
+              onInput={handleEditorInput}
+              onPaste={handlePaste}
+              onClick={(event) => {
+                handleEditorClick(event);
+                saveSelection("click");
+              }}
+              onMouseUp={() => saveSelection("mouseup")}
+              onKeyUp={() => saveSelection("keyup")}
+              style={{
+                minHeight: "260px",
+                outline: "none",
+                fontSize: "14px",
+                lineHeight: "1.6",
+              }}
+            />
+          </s-box>
+        </s-stack>
       )}
-    </div>
+
+      {pickerOpen ? (
+        <s-section
+          heading={
+            pickerType === "image"
+              ? t("contentManager.editorPickImage")
+              : t("contentManager.editorPickVideo")
+          }
+        >
+          <s-stack gap="base">
+            <s-drop-zone
+              label={t("contentManager.editorUpload")}
+              accept={pickerType === "image" ? "image/*" : "video/*"}
+              onChange={(event) => {
+                const file = readDroppedFile(event.currentTarget);
+                if (!file) return;
+                setPickerOpen(false);
+                processFileAndInsert(file);
+              }}
+            />
+            <s-search-field
+              label={t("contentManager.editorSearch")}
+              labelAccessibilityVisibility="exclusive"
+              placeholder={t("contentManager.editorSearch")}
+              value={pickerSearch}
+              onInput={(event) => {
+                const nextValue = readFieldValue(
+                  event.currentTarget as FieldElement,
+                );
+                setPickerSearch(nextValue);
+                loadPickerFiles(pickerType, nextValue, null, false);
+              }}
+            />
+            {pickerLoading && pickerFiles.length === 0 ? (
+              <s-stack gap="small" alignItems="center">
+                <s-spinner
+                  accessibilityLabel={t("contentManager.editorLoading")}
+                />
+                <s-text tone="neutral">{t("contentManager.editorLoading")}</s-text>
+              </s-stack>
+            ) : pickerFiles.length === 0 ? (
+              <s-text tone="neutral">
+                {pickerType === "image"
+                  ? t("contentManager.editorEmptyImage")
+                  : t("contentManager.editorEmptyVideo")}
+              </s-text>
+            ) : (
+              <s-stack gap="base">
+                <s-grid gridTemplateColumns="repeat(4, 1fr)" gap="base">
+                  {pickerFiles.map((item, index) => (
+                    <s-clickable
+                      key={item.id || index}
+                      type="button"
+                      padding="small"
+                      borderWidth="base"
+                      borderColor="base"
+                      borderRadius="base"
+                      onClick={() => selectPickerFile(item)}
+                      accessibilityLabel={
+                        item.alt || item.id || t("contentManager.editorImage")
+                      }
+                    >
+                      {item.previewUrl ? (
+                        <s-image
+                          src={item.previewUrl}
+                          alt={item.alt || ""}
+                          aspectRatio="1/1"
+                          objectFit="cover"
+                        />
+                      ) : (
+                        <s-text>{t("contentManager.editorVideo")}</s-text>
+                      )}
+                    </s-clickable>
+                  ))}
+                </s-grid>
+                {pickerHasNext ? (
+                  <s-button
+                    variant="secondary"
+                    type="button"
+                    loading={pickerLoading}
+                    onClick={() =>
+                      loadPickerFiles(
+                        pickerType,
+                        pickerSearch,
+                        pickerCursor,
+                        true,
+                      )
+                    }
+                  >
+                    {t("contentManager.editorLoadMore")}
+                  </s-button>
+                ) : null}
+              </s-stack>
+            )}
+            <s-button
+              variant="secondary"
+              type="button"
+              onClick={() => setPickerOpen(false)}
+            >
+              {t("contentManager.cancel")}
+            </s-button>
+          </s-stack>
+        </s-section>
+      ) : null}
+
+      {widthTarget ? (
+        <s-section heading={t("contentManager.editorWidth")}>
+          <s-stack gap="base">
+            <s-text-field
+              label={t("contentManager.editorWidth")}
+              labelAccessibilityVisibility="exclusive"
+              value={widthValue}
+              details={t("contentManager.editorWidthDetails")}
+              onInput={(event) => {
+                setWidthValue(readFieldValue(event.currentTarget as FieldElement));
+              }}
+            />
+            <s-button-group accessibilityLabel={t("contentManager.editorWidth")}>
+              <s-button
+                slot="primary-action"
+                variant="primary"
+                type="button"
+                onClick={applyWidth}
+              >
+                {t("contentManager.editorApply")}
+              </s-button>
+              <s-button
+                slot="secondary-actions"
+                variant="secondary"
+                type="button"
+                onClick={() => setWidthTarget(null)}
+              >
+                {t("contentManager.cancel")}
+              </s-button>
+            </s-button-group>
+          </s-stack>
+        </s-section>
+      ) : null}
+    </s-stack>
   );
 }
-
-const btnStyle = {
-  padding: "4px 8px",
-  fontSize: "12px",
-  border: "1px solid transparent",
-  borderRadius: "4px",
-  background: "transparent",
-  cursor: "pointer",
-  color: "#4a4a4a",
-  display: "inline-flex",
-  alignItems: "center",
-  gap: "4px",
-  userSelect: "none" as const,
-};
-
-const icoStyle = {
-  width: "12px",
-  height: "12px",
-};
-
-const divStyle = {
-  width: "1px",
-  height: "16px",
-  background: "#e3e3e3",
-  margin: "0 4px",
-};
 
 function ProductSelectField({
   field,
@@ -1670,34 +1519,37 @@ function ContentModal({
       : t("common.saveChanges");
 
   return (
-    <Modal id={MODAL_ID} variant="large" onHide={onClose}>
-      <s-box padding="base">
-        <s-stack gap="base">
-          {config.fields.map((field) => (
-            <ContentField
-              key={field.key}
-              field={field}
-              value={values[field.key] ?? ""}
-              products={products}
-              categories={categories}
-              onChange={onChange}
-            />
-          ))}
-        </s-stack>
-      </s-box>
-      <TitleBar title={title}>
-        <button onClick={onClose}>
-          {t("contentManager.cancel")}
-        </button>
-        <button
-          variant="primary"
-          onClick={onSave}
-          disabled={isSubmitting}
-        >
-          {submitLabel}
-        </button>
-      </TitleBar>
-    </Modal>
+    <s-modal id={MODAL_ID} heading={title} size="large" onHide={onClose}>
+      <s-stack gap="base">
+        {config.fields.map((field) => (
+          <ContentField
+            key={field.key}
+            field={field}
+            value={values[field.key] ?? ""}
+            products={products}
+            categories={categories}
+            onChange={onChange}
+          />
+        ))}
+      </s-stack>
+      <s-button
+        slot="primary-action"
+        variant="primary"
+        onClick={onSave}
+        disabled={isSubmitting}
+        loading={isSubmitting}
+      >
+        {submitLabel}
+      </s-button>
+      <s-button
+        slot="secondary-actions"
+        variant="secondary"
+        commandFor={MODAL_ID}
+        command="--hide"
+      >
+        {t("contentManager.cancel")}
+      </s-button>
+    </s-modal>
   );
 }
 
@@ -1846,7 +1698,6 @@ export default function ContentManager({
   };
 
   const closeModal = () => {
-    shopify.modal.hide(MODAL_ID);
     setEditingId(null);
   };
 
@@ -1879,13 +1730,14 @@ export default function ContentManager({
   };
 
   return (
-    // @ts-ignore
-    <s-page heading={isContentTab ? t("nav.content") : config.heading} fullWidth>
+    <s-page
+      heading={isContentTab ? t("nav.content") : config.heading}
+      inlineSize="large"
+    >
       <s-link slot="breadcrumb-actions" href="/app">
         {t("common.helpCenter")}
       </s-link>
 
-      {/* 仅内容管理页面显示二级导航 Tabs */}
       {isContentTab ? (
         <s-box paddingBlock="small">
           <s-stack direction="inline" gap="small">
@@ -1908,107 +1760,71 @@ export default function ContentManager({
       ) : null}
 
       <s-section heading={t("common.all", { name: config.heading })}>
-        {/* 顶部操作栏：描述 + 新增按钮 */}
         <s-stack gap="base">
-          <s-stack direction="inline" gap="base">
+          <s-grid gridTemplateColumns="1fr auto" gap="base" alignItems="center">
             <s-paragraph>{config.description}</s-paragraph>
             <s-button variant="primary" onClick={openCreateModal}>
               {t("common.add", { name: config.singularName })}
             </s-button>
-          </s-stack>
+          </s-grid>
 
-          {/* 数据表格 */}
           {entries.length === 0 ? (
             <s-text tone="neutral">{t("common.noEntries")}</s-text>
           ) : (
-            <s-box>
-              <table style={{ width: "100%", borderCollapse: "collapse" }}>
-                <thead>
-                  <tr>
+            <s-table>
+              <s-table-header-row>
+                {tableColumns.map((col, index) => (
+                  <s-table-header
+                    key={col.key}
+                    listSlot={
+                      index === 0
+                        ? "primary"
+                        : col.key === "published"
+                          ? "secondary"
+                          : "labeled"
+                    }
+                  >
+                    {col.label}
+                  </s-table-header>
+                ))}
+                <s-table-header listSlot="inline">
+                  {t("contentManager.actions")}
+                </s-table-header>
+              </s-table-header-row>
+              <s-table-body>
+                {entries.map((entry) => (
+                  <s-table-row key={entry.id}>
                     {tableColumns.map((col) => (
-                      <th
-                        key={col.key}
-                        style={{
-                          textAlign: "left",
-                          padding: "12px 16px",
-                          borderBottom: "1px solid var(--s-color-border-base, #e3e3e3)",
-                          fontWeight: 600,
-                          fontSize: "13px",
-                          color: "var(--s-color-text-secondary, #616161)",
-                        }}
-                      >
-                        {col.label}
-                      </th>
+                      <s-table-cell key={`${entry.id}-${col.key}`}>
+                        {col.key === "published" ? (
+                          <s-badge
+                            tone={isPublished(entry) ? "success" : "warning"}
+                          >
+                            {getCellValue(entry, col, products, t)}
+                          </s-badge>
+                        ) : (
+                          getCellValue(entry, col, products, t)
+                        )}
+                      </s-table-cell>
                     ))}
-                    <th
-                      style={{
-                        textAlign: "right",
-                        padding: "12px 16px",
-                        borderBottom: "1px solid var(--s-color-border-base, #e3e3e3)",
-                        fontWeight: 600,
-                        fontSize: "13px",
-                        color: "var(--s-color-text-secondary, #616161)",
-                      }}
-                    >
-                      {t("contentManager.actions")}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {entries.map((entry) => (
-                    <tr
-                      key={entry.id}
-                      style={{
-                        borderBottom: "1px solid var(--s-color-border-base, #e3e3e3)",
-                      }}
-                    >
-                      {tableColumns.map((col) => (
-                        <td
-                          key={`${entry.id}-${col.key}`}
-                          style={{
-                            padding: "12px 16px",
-                            fontSize: "14px",
-                            verticalAlign: "middle",
-                          }}
+                    <s-table-cell>
+                      <s-stack direction="inline" gap="small">
+                        <s-button onClick={() => openEditModal(entry)}>
+                          {t("common.edit")}
+                        </s-button>
+                        <s-button
+                          tone="critical"
+                          onClick={() => submitDelete(entry.id)}
+                          disabled={isSubmitting}
                         >
-                          {col.key === "published" ? (
-                            <s-badge tone={isPublished(entry) ? "success" : "warning"}>
-                              {getCellValue(entry, col, products, t)}
-                            </s-badge>
-                          ) : (
-                            getCellValue(entry, col, products, t)
-                          )}
-                        </td>
-                      ))}
-
-                      {/* 操作列 */}
-                      <td
-                        style={{
-                          padding: "12px 16px",
-                          textAlign: "right",
-                          verticalAlign: "middle",
-                        }}
-                      >
-                        <s-stack direction="inline" gap="base">
-                          <s-button
-                            tone="critical"
-                            onClick={() => submitDelete(entry.id)}
-                            disabled={isSubmitting}
-                          >
-                            {t("common.delete")}
-                          </s-button>
-                          <s-button
-                            onClick={() => openEditModal(entry)}
-                          >
-                            {t("common.edit")}
-                          </s-button>
-                        </s-stack>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </s-box>
+                          {t("common.delete")}
+                        </s-button>
+                      </s-stack>
+                    </s-table-cell>
+                  </s-table-row>
+                ))}
+              </s-table-body>
+            </s-table>
           )}
         </s-stack>
       </s-section>

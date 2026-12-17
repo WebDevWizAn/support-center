@@ -22,8 +22,6 @@ function AppNav() {
       <s-link href="/app">{t("nav.dashboard")}</s-link>
       <s-link href="/app/content/faq">{t("nav.content")}</s-link>
       <s-link href="/app/categories">{t("nav.categories")}</s-link>
-      {/* 设置菜单 */}
-      <s-link href="/app/settings">{t("nav.settings")}</s-link>
     </s-app-nav>
   );
 }

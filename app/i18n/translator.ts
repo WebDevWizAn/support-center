@@ -1,11 +1,5 @@
-import { en } from "./locales/en";
 import { zhCN } from "./locales/zh-CN";
 import type { Locale, MessageTree, Translator } from "./types";
-
-const catalogs: Record<Locale, MessageTree> = {
-  en,
-  "zh-CN": zhCN,
-};
 
 function getMessageValue(tree: MessageTree, key: string): string | undefined {
   const parts = key.split(".");
@@ -22,8 +16,8 @@ function getMessageValue(tree: MessageTree, key: string): string | undefined {
   return typeof current === "string" ? current : undefined;
 }
 
-export function getMessages(locale: Locale): MessageTree {
-  return catalogs[locale] ?? catalogs.en;
+export function getMessages(_locale: Locale): MessageTree {
+  return zhCN;
 }
 
 export function createTranslator(locale: Locale): Translator {

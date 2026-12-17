@@ -7,13 +7,8 @@ export { createTranslator, getMessages } from "./translator";
 /** 语言 Cookie 名称，与 app.settings.tsx 保持一致 */
 const LOCALE_COOKIE = "hc_locale";
 
-export function resolveLocale(input?: string | null): Locale {
-  if (!input) return "en";
-
-  const normalized = input.toLowerCase();
-  if (normalized.startsWith("zh")) return "zh-CN";
-
-  return "en";
+export function resolveLocale(_input?: string | null): Locale {
+  return "zh-CN";
 }
 
 export function getLocaleFromRequest(request: Request): Locale {
@@ -46,7 +41,7 @@ export function getTranslatorForLocale(locale: Locale) {
  * 1. Cookie hc_locale（用户在设置页手动选择）
  * 2. Session locale（Shopify 会话语言）
  * 3. Accept-Language 请求头
- * 4. 默认 "en"
+ * 4. 默认中文
  */
 export function getSessionLocale(session: unknown, request?: Request): Locale {
   /* 优先读取 Cookie */
@@ -66,5 +61,5 @@ export function getSessionLocale(session: unknown, request?: Request): Locale {
     return getLocaleFromRequest(request);
   }
 
-  return "en";
+  return "zh-CN";
 }

@@ -226,7 +226,7 @@ export const CONTENT_TAB_KEYS = DASHBOARD_CONTENT_TYPE_KEYS;
 
 export function getContentTypeConfig(
   key: string,
-  locale: Locale = "en",
+  locale: Locale = "zh-CN",
 ): ContentTypeConfig | null {
   if (!(key in CONTENT_TYPE_DEFINITIONS)) {
     return null;
