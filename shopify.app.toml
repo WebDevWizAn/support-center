@@ -3,7 +3,7 @@
 client_id = "a8b4ad969877c7cb999e6a9195dfc5c4"
 application_url = "https://example.com"
 embedded = true
-name = "Support-center"
+name = "lymow support center"
 
 [access_scopes]
 # Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
@@ -278,5 +278,4 @@ api_version = "2026-10"
 redirect_urls = [ "https://example.com/api/auth" ]
 
 [build]
-include_config_on_deploy = true
 automatically_update_urls_on_dev = true
