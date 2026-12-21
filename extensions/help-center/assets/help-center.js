@@ -31,6 +31,28 @@
       .trim();
   }
 
+  function parseCategoryTags(value) {
+    if (Array.isArray(value)) {
+      return value.map((item) => String(item || "").trim()).filter(Boolean);
+    }
+
+    const raw = String(value || "").trim();
+    if (!raw) return [];
+
+    if (raw.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          return parsed.map((item) => String(item || "").trim()).filter(Boolean);
+        }
+      } catch {
+        // Fall through to the legacy single-tag value.
+      }
+    }
+
+    return [raw];
+  }
+
   function escapeHtml(text) {
     return String(text || "")
       .replace(/&/g, "&amp;")
@@ -82,9 +104,36 @@
 
   function extractYoutubeId(url) {
     const match = String(url).match(
-      /(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([^&?/]+)/,
+      /(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/,
     );
     return match ? match[1] : "";
+  }
+
+  function isDirectVideo(url) {
+    return /(?:\.mp4|\.webm|\.mov|\.m4v)(?:$|\?)|cdn\.shopify\.com\/(?:videos|s\/files)\//i.test(
+      String(url || ""),
+    );
+  }
+
+  function videoPreviewSrc(url) {
+    const value = String(url || "");
+    return value.includes("#") ? value : `${value}#t=0.1`;
+  }
+
+  function videoThumbMedia(url, title, poster) {
+    const thumb = poster || youtubeThumbnail(url);
+    if (thumb) {
+      return `<img src="${escapeHtml(thumb)}" alt="${escapeHtml(title || "")}" loading="lazy">`;
+    }
+    if (isDirectVideo(url)) {
+      return `<video src="${escapeHtml(videoPreviewSrc(url))}" muted playsinline preload="metadata" tabindex="-1"></video>`;
+    }
+    return `<span class="help-center__video-thumb-fallback"></span>`;
+  }
+
+  function youtubeThumbnail(url) {
+    const id = extractYoutubeId(url);
+    return id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : "";
   }
 
   function toEmbedUrl(url) {
@@ -95,9 +144,60 @@
 
   function getVideoThumbnail(item) {
     if (item.thumbnailUrl) return item.thumbnailUrl;
-    const id = extractYoutubeId(item.videoUrl);
-    if (id) return `https://img.youtube.com/vi/${id}/hqdefault.jpg`;
-    return "";
+    return youtubeThumbnail(item.videoUrl);
+  }
+
+  function videoCoverMarkup(url, title, options = {}) {
+    const poster = options.poster || youtubeThumbnail(url);
+    const media = videoThumbMedia(url, title, poster);
+    const thumb = `<span class="help-center__video-thumb">${media}<span class="help-center__video-play">${PLAY_ICON}</span></span>`;
+    if (options.interactive === false) {
+      return `<div class="help-center__video-card help-center__video-card--embed" aria-hidden="true">${thumb}</div>`;
+    }
+    return `<button type="button" class="help-center__video-card help-center__video-card--embed" data-video-url="${escapeHtml(url)}" data-video-title="${escapeHtml(title || "")}">${thumb}</button>`;
+  }
+
+  function parseHtmlFragment(html) {
+    const wrap = document.createElement("div");
+    wrap.innerHTML = String(html || "");
+    return wrap;
+  }
+
+  function videoElementSource(video) {
+    return video.getAttribute("src") || video.querySelector("source")?.getAttribute("src") || "";
+  }
+
+  function embeddedVideoSource(html) {
+    const wrap = parseHtmlFragment(html);
+    const iframe = wrap.querySelector("iframe[src]");
+    if (iframe && extractYoutubeId(iframe.getAttribute("src") || "")) {
+      return { url: iframe.getAttribute("src") || "", poster: "" };
+    }
+    const video = wrap.querySelector("video");
+    if (!video) return null;
+    const url = videoElementSource(video);
+    return url ? { url, poster: video.getAttribute("poster") || "" } : null;
+  }
+
+  function stripEmbeddedVideos(html) {
+    const wrap = parseHtmlFragment(html);
+    wrap.querySelectorAll("iframe, video").forEach((node) => node.remove());
+    return wrap.innerHTML;
+  }
+
+  function withVideoCovers(html) {
+    const wrap = parseHtmlFragment(html);
+    wrap.querySelectorAll("iframe[src]").forEach((iframe) => {
+      const src = iframe.getAttribute("src") || "";
+      if (!extractYoutubeId(src)) return;
+      iframe.outerHTML = videoCoverMarkup(src, iframe.getAttribute("title") || "");
+    });
+    wrap.querySelectorAll("video").forEach((video) => {
+      const src = videoElementSource(video);
+      if (!src) return;
+      video.outerHTML = videoCoverMarkup(src, "", { poster: video.getAttribute("poster") || "" });
+    });
+    return wrap.innerHTML;
   }
 
   const PLACEHOLDER_ICON = `
@@ -141,6 +241,9 @@
       this.videoEmbed = root.querySelector("[data-help-video-embed]");
       // 记录弹窗的原始父节点，用于关闭后恢复位置
       this.videoModalParent = this.videoModal ? this.videoModal.parentNode : null;
+      this.tutorialModal = root.querySelector("[data-help-tutorial-modal]");
+      this.tutorialBody = root.querySelector("[data-help-tutorial-body]");
+      this.tutorialModalParent = this.tutorialModal ? this.tutorialModal.parentNode : null;
 
       this.configuredProductsOnly =
         root.dataset.configuredProductsOnly === "true";
@@ -184,7 +287,11 @@
           item.productModel,
           item.compatibleProducts,
         );
-        item.searchText = normalize(item.searchText);
+        item.categories = parseCategoryTags(item.category);
+        item.category = item.categories.join(", ");
+        item.searchText = normalize(
+          `${item.searchText || ""} ${item.category}`,
+        );
       }
 
       this.items.sort(
@@ -529,7 +636,7 @@
       if (!this.subcategoryNav) return;
 
       const categories = Array.from(
-        new Set(items.map((item) => item.category).filter(Boolean)),
+        new Set(items.flatMap((item) => item.categories || []).filter(Boolean)),
       ).sort((a, b) => a.localeCompare(b));
 
       if (categories.length === 0) {
@@ -592,8 +699,10 @@
 
     filterByCategory(items) {
       if (this.activeCategory === "all") return items;
-      return items.filter(
-        (item) => normalize(item.category) === normalize(this.activeCategory),
+      return items.filter((item) =>
+        (item.categories || []).some(
+          (category) => normalize(category) === normalize(this.activeCategory),
+        ),
       );
     }
 
@@ -639,6 +748,7 @@
           break;
         case "faq":
           this.results.innerHTML = this.renderFaqList(tabItems);
+          this.bindVideoCards();
           break;
         case "tutorial":
           this.results.innerHTML = this.renderTutorialList(tabItems);
@@ -646,6 +756,7 @@
           break;
         case "troubleshooting":
           this.results.innerHTML = this.renderFaqList(tabItems);
+          this.bindVideoCards();
           break;
         case "maintenance":
           this.results.innerHTML = this.renderMaintenanceList(tabItems);
@@ -654,6 +765,7 @@
         case "manual":
         case "download":
           this.results.innerHTML = this.renderDownloadSections(tabItems);
+          this.bindVideoCards();
           break;
         default:
           this.results.innerHTML = "";
@@ -665,7 +777,6 @@
         <div class="help-center__video-grid">
           ${items
             .map((item) => {
-              const thumb = getVideoThumbnail(item);
               return `
                 <button
                   type="button"
@@ -674,11 +785,7 @@
                   data-video-title="${escapeHtml(item.title)}"
                 >
                   <div class="help-center__video-thumb">
-                    ${
-                      thumb
-                        ? `<img src="${escapeHtml(thumb)}" alt="${escapeHtml(item.title)}" loading="lazy">`
-                        : `<span class="help-center__video-thumb-fallback"></span>`
-                    }
+                    ${videoThumbMedia(item.videoUrl, item.title, getVideoThumbnail(item))}
                     <span class="help-center__video-thumb-title">${escapeHtml(item.title)}</span>
                     <span class="help-center__video-play">${PLAY_ICON}</span>
                   </div>
@@ -698,7 +805,7 @@
               (item) => `
               <details class="help-center__faq-item">
                 <summary>${escapeHtml(item.title)}</summary>
-                <div class="help-center__faq-answer help-center__rich-text">${item.bodyHtml || ""}</div>
+                <div class="help-center__faq-answer help-center__rich-text">${withVideoCovers(item.bodyHtml)}</div>
               </details>
             `,
             )
@@ -711,17 +818,26 @@
       return `
         <div class="help-center__article-list">
           ${items
-            .map(
-              (item) => `
+            .map((item) => {
+              const embedded = embeddedVideoSource(item.bodyHtml);
+              return `
               <article class="help-center__article-item" data-tutorial-title="${escapeHtml(item.title)}">
+                ${
+                  embedded
+                    ? videoCoverMarkup(embedded.url, item.title, {
+                        interactive: false,
+                        poster: embedded.poster,
+                      })
+                    : ""
+                }
                 <div class="help-center__article-info">
                   <h3>${escapeHtml(item.title)}</h3>
                   ${item.category ? `<p class="help-center__article-meta">${escapeHtml(item.category)}</p>` : ""}
                 </div>
-                <div class="help-center__article-body help-center__rich-text">${item.bodyHtml || ""}</div>
+                <div class="help-center__article-body help-center__rich-text">${stripEmbeddedVideos(item.bodyHtml)}</div>
               </article>
-            `,
-            )
+            `;
+            })
             .join("")}
         </div>
       `;
@@ -732,7 +848,6 @@
         <div class="help-center__article-list">
           ${items
             .map((item) => {
-              const thumb = getVideoThumbnail(item);
               return `
                 <article class="help-center__download-item">
                   <div class="help-center__download-info">
@@ -741,7 +856,7 @@
                       item.videoUrl
                         ? `<button type="button" class="help-center__video-card help-center__video-card--inline" data-video-url="${escapeHtml(item.videoUrl)}" data-video-title="${escapeHtml(item.title)}">
                             <div class="help-center__video-thumb">
-                              ${thumb ? `<img src="${escapeHtml(thumb)}" alt="${escapeHtml(item.title)}" loading="lazy">` : ""}
+                              ${videoThumbMedia(item.videoUrl, item.title, getVideoThumbnail(item))}
                               <span class="help-center__video-play">${PLAY_ICON}</span>
                             </div>
                           </button>`
@@ -804,8 +919,15 @@
                     <h3>${escapeHtml(item.title)}</h3>
                     ${item.version ? `<p class="help-center__download-meta">v${escapeHtml(item.version)}</p>` : ""}
                     ${
+                      item.videoUrl
+                        ? videoCoverMarkup(item.videoUrl, item.title, {
+                            poster: getVideoThumbnail(item),
+                          })
+                        : ""
+                    }
+                    ${
                       item.bodyHtml
-                        ? `<div class="help-center__rich-text">${item.bodyHtml}</div>`
+                        ? `<div class="help-center__rich-text">${withVideoCovers(item.bodyHtml)}</div>`
                         : ""
                     }
                   </div>
@@ -855,13 +977,12 @@
         .join(", ");
 
       if (item.type === "video") {
-        const thumb = getVideoThumbnail(item);
         return `
           <div class="help-center__search-result">
             <span class="help-center__badge">${escapeHtml(item.typeLabel)}</span>
             <button type="button" class="help-center__video-card help-center__video-card--inline" data-video-url="${escapeHtml(item.videoUrl)}" data-video-title="${escapeHtml(item.title)}">
               <div class="help-center__video-thumb">
-                ${thumb ? `<img src="${escapeHtml(thumb)}" alt="${escapeHtml(item.title)}" loading="lazy">` : ""}
+                ${videoThumbMedia(item.videoUrl, item.title, getVideoThumbnail(item))}
                 <span class="help-center__video-thumb-title">${escapeHtml(item.title)}</span>
                 <span class="help-center__video-play">${PLAY_ICON}</span>
               </div>
@@ -872,22 +993,41 @@
       }
 
       if (item.type === "tutorial") {
+        const embedded = embeddedVideoSource(item.bodyHtml);
         return `
           <article class="help-center__search-card help-center__article-item" data-tutorial-title="${escapeHtml(item.title)}">
             <span class="help-center__badge">${escapeHtml(item.typeLabel)}</span>
+            ${
+              embedded
+                ? videoCoverMarkup(embedded.url, item.title, {
+                    interactive: false,
+                    poster: embedded.poster,
+                  })
+                : ""
+            }
             <h3>${escapeHtml(item.title)}</h3>
             ${productNames ? `<p class="help-center__search-meta">${escapeHtml(productNames)}</p>` : ""}
-            ${item.bodyHtml ? `<div class="help-center__rich-text help-center__article-body">${item.bodyHtml}</div>` : ""}
+            ${item.bodyHtml ? `<div class="help-center__rich-text help-center__article-body">${stripEmbeddedVideos(item.bodyHtml)}</div>` : ""}
           </article>
         `;
       }
 
+      const embedded = embeddedVideoSource(item.bodyHtml);
       return `
         <article class="help-center__search-card">
           <span class="help-center__badge">${escapeHtml(item.typeLabel)}</span>
           <h3>${escapeHtml(item.title)}</h3>
           ${productNames ? `<p class="help-center__search-meta">${escapeHtml(productNames)}</p>` : ""}
-          ${item.bodyHtml ? `<div class="help-center__rich-text">${item.bodyHtml}</div>` : ""}
+          ${
+            item.videoUrl
+              ? videoCoverMarkup(item.videoUrl, item.title, {
+                  poster: getVideoThumbnail(item),
+                })
+              : embedded
+                ? videoCoverMarkup(embedded.url, item.title, { poster: embedded.poster })
+                : ""
+          }
+          ${item.bodyHtml ? `<div class="help-center__rich-text">${stripEmbeddedVideos(item.bodyHtml)}</div>` : ""}
           ${item.description ? `<div class="help-center__rich-text">${renderStoredText(item.description)}</div>` : ""}
           ${
             item.fileUrl
@@ -900,7 +1040,9 @@
 
     bindVideoCards(container = this.results) {
       container?.querySelectorAll("[data-video-url]").forEach((button) => {
-        button.addEventListener("click", () => {
+        button.addEventListener("click", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
           this.openVideoModal(
             button.dataset.videoUrl || "",
             button.dataset.videoTitle || "",
@@ -912,7 +1054,9 @@
     openVideoModal(url, title) {
       if (!this.videoModal || !this.videoEmbed || !url) return;
 
-      this.videoEmbed.innerHTML = `<iframe src="${escapeHtml(toEmbedUrl(url))}" title="${escapeHtml(title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
+      this.videoEmbed.innerHTML = isDirectVideo(url)
+        ? `<video src="${escapeHtml(url)}" title="${escapeHtml(title)}" controls autoplay playsinline></video>`
+        : `<iframe src="${escapeHtml(toEmbedUrl(url))}" title="${escapeHtml(title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
 
       // 将弹窗 teleport 到 body 末尾，脱离父容器的 stacking context 限制
       // 避免主题的 transform / contain / isolation 等 CSS 属性影响 fixed 定位层级
@@ -926,7 +1070,8 @@
       if (!this.videoModal || !this.videoEmbed) return;
       this.videoModal.hidden = true;
       this.videoEmbed.innerHTML = "";
-      document.body.style.overflow = "";
+      document.body.style.overflow =
+        this.tutorialModal && !this.tutorialModal.hidden ? "hidden" : "";
 
       // 将弹窗节点移回原始父容器，保持 DOM 结构完整
       if (this.videoModalParent && !this.videoModalParent.contains(this.videoModal)) {
@@ -960,8 +1105,9 @@
       this.tutorialBody.innerHTML = `
         <h1 class="help-center__tutorial-title" style="margin-top: 0; font-size: 1.8rem; margin-bottom: 0.5em; border-bottom: 1px solid var(--hc-border); padding-bottom: 0.5em; color: var(--hc-text);">${escapeHtml(item.title)}</h1>
         ${item.category ? `<p class="help-center__article-meta" style="margin-bottom: 2em; color: var(--hc-muted); font-size: 0.9rem;">${escapeHtml(item.category)}</p>` : ""}
-        <div class="help-center__rich-content help-center__rich-text">${item.bodyHtml || ""}</div>
+        <div class="help-center__rich-content help-center__rich-text">${withVideoCovers(item.bodyHtml)}</div>
       `;
+      this.bindVideoCards(this.tutorialBody);
 
       // 弹窗 Teleport 至 body 底端，脱离父容器隔离层限制，解决 z-index 难题
       document.body.appendChild(this.tutorialModal);
@@ -1061,11 +1207,11 @@
         this.render();
       });
 
-      this.root.querySelectorAll("[data-help-video-close]").forEach((button) => {
+      this.videoModal?.querySelectorAll("[data-help-video-close]").forEach((button) => {
         button.addEventListener("click", () => this.closeVideoModal());
       });
 
-      this.root.querySelectorAll("[data-help-tutorial-close]").forEach((button) => {
+      this.tutorialModal?.querySelectorAll("[data-help-tutorial-close]").forEach((button) => {
         button.addEventListener("click", () => this.closeTutorialModal());
       });
 

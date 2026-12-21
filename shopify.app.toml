@@ -7,11 +7,13 @@ name = "lymow support center"
 
 [access_scopes]
 # Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
-scopes = "write_metaobjects,write_metaobject_definitions,read_metaobjects,read_products,write_files"
+scopes = "write_metaobjects,write_metaobject_definitions,read_metaobjects,read_products,write_files,read_locales,read_translations,write_translations"
 
 [metaobjects.app.faq]
 name = "FAQs"
 description = "FAQ answers with images and text"
+
+  capabilities.translatable = true
 
   [metaobjects.app.faq.access]
   admin = "merchant_read_write"
@@ -49,6 +51,8 @@ type = "boolean"
 [metaobjects.app.video_tutorial]
 name = "Getting Started"
 description = "YouTube videos for getting started"
+
+  capabilities.translatable = true
 
   [metaobjects.app.video_tutorial.access]
   admin = "merchant_read_write"
@@ -92,6 +96,8 @@ type = "boolean"
 name = "Operation & Features"
 description = "Articles with images or YouTube videos"
 
+  capabilities.translatable = true
+
   [metaobjects.app.tutorial.access]
   admin = "merchant_read_write"
   storefront = "public_read"
@@ -125,6 +131,8 @@ type = "boolean"
 [metaobjects.app.manual]
 name = "User manual"
 description = "User manual PDF files"
+
+  capabilities.translatable = true
 
   [metaobjects.app.manual.access]
   admin = "merchant_read_write"
@@ -167,6 +175,8 @@ type = "boolean"
 [metaobjects.app.firmware]
 name = "Maintenance"
 description = "Maintenance videos and SOP PDF files"
+
+  capabilities.translatable = true
 
   [metaobjects.app.firmware.access]
   admin = "merchant_read_write"
@@ -217,6 +227,8 @@ type = "boolean"
 name = "Troubleshooting"
 description = "Troubleshooting guides for the help center"
 
+  capabilities.translatable = true
+
   [metaobjects.app.troubleshooting.access]
   admin = "merchant_read_write"
   storefront = "public_read"
@@ -253,6 +265,8 @@ type = "boolean"
 [metaobjects.app.category]
 name = "Tag"
 description = "Tags used to label help center articles"
+
+  capabilities.translatable = true
 
   [metaobjects.app.category.access]
   admin = "merchant_read_write"

@@ -9,6 +9,7 @@ export interface MetaobjectEntry {
   handle: string;
   updatedAt: string;
   fields: Record<string, string>;
+  translationStatus?: "translated" | "missing";
 }
 
 interface GraphqlField {

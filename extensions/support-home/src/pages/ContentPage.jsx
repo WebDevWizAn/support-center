@@ -390,23 +390,13 @@ function editorFields(fields) {
 function Field({config, field, value, categoryNames, onChange}) {
   const placeholder = SPECIFIC_PLACEHOLDERS[`${config.key}.${field.key}`] ?? PLACEHOLDERS[field.key];
 
-  if (config.key === 'faq' && field.key === 'published') {
+  if (field.key === 'published' || field.input === 'boolean') {
     return (
       <s-switch
         label={field.label}
         checked={value === 'true'}
         onChange={(event) => onChange(field.key, event.currentTarget.checked ? 'true' : 'false')}
       ></s-switch>
-    );
-  }
-
-  if (field.input === 'boolean') {
-    return (
-      <s-checkbox
-        label={field.label}
-        checked={value === 'true'}
-        onChange={(event) => onChange(field.key, event.currentTarget.checked ? 'true' : 'false')}
-      ></s-checkbox>
     );
   }
 

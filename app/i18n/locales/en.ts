@@ -57,7 +57,8 @@ export const en: MessageTree = {
       "Unable to open the product picker. Make sure your account can view products.",
     noProducts: "No products selected yet.",
     noCategory: "No tag",
-    selectCategory: "Select a tag",
+    selectCategory: "Select one or more tags",
+    selectCategoryPlaceholder: "Select tags",
   },
   contentManager: {
     storefrontBody:
@@ -101,6 +102,14 @@ export const en: MessageTree = {
     uploadingPdf: "Uploading PDF…",
     viewPdf: "View uploaded PDF",
     pdfHint: "Upload a PDF file.",
+    language: "Content language",
+    untranslated: "Untranslated",
+    translated: "Translated",
+    createInDefaultLanguage: "Create the entry in the default language first, then add translations.",
+    localeUnavailable: "This language is not enabled in the shop. Add it in Shopify language settings before translating.",
+    localeUnpublished: "This language is not published yet. Publish it in Shopify admin before translations appear on the storefront.",
+    translationReadOnly: "Product, order, and publish status stay read-only while translating.",
+    sharedFields: "Shared details",
   },
   fields: {
     question: {
@@ -241,6 +250,11 @@ export const en: MessageTree = {
     youtubeRequired: "Enter a valid YouTube URL.",
     maintenanceMediaRequired: "Add a YouTube URL or upload an SOP PDF.",
     missingEntryId: "Missing entry ID.",
+    createInDefaultLanguage: "Create the entry in the default language first, then add translations.",
+    localeUnavailable: "This language is not enabled in the shop. Add it in Shopify language settings before translating.",
+    localeUnpublished: "This language is not published yet. Publish it in Shopify admin before translations appear on the storefront.",
+    translationSaved: "Translation saved.",
+    translationLoadFailed: "Could not load shop languages or translations. Reauthorize the app and try again.",
   },
   placeholders: {
     faq_title: "How do I reset my device?",

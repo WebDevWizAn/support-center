@@ -14,9 +14,9 @@ export const action = (args: Parameters<typeof contentAction>[0]) =>
   contentAction(args, "tutorial");
 
 export default function TutorialsPage() {
-  const { config: pageConfig, entries, products, categories, tabCounts } = useLoaderData<typeof loader>();
+  const { config: pageConfig, entries, products, categories, tabCounts, contentLanguages, selectedLanguage, translationError } = useLoaderData<typeof loader>();
   return (
-    <ContentManager config={pageConfig} contentKey="tutorial" entries={entries} products={products} categories={categories} tabCounts={tabCounts} />
+    <ContentManager config={pageConfig} contentKey="tutorial" entries={entries} products={products} categories={categories} tabCounts={tabCounts} contentLanguages={contentLanguages} selectedLanguage={selectedLanguage} translationError={translationError} />
   );
 }
 

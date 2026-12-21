@@ -1,0 +1,103 @@
+{
+  "help_center": {
+    "name": "Hilfe-Center",
+    "settings": {
+      "heading": {
+        "label": "Titel",
+        "default": "Hilfe-Center"
+      },
+      "subheading": {
+        "label": "Untertitel",
+        "default": "Finden Sie Antworten, Anleitungen und Downloads für Ihr Produkt."
+      },
+      "product_support_heading": {
+        "label": "Titel Produktsupport",
+        "default": "Produktsupport"
+      },
+      "search_placeholder": {
+        "label": "Platzhaltertext der Suche",
+        "default": "Support-Inhalte durchsuchen"
+      },
+      "empty_text": {
+        "label": "Hinweis bei keinen Ergebnissen",
+        "default": "Keine passenden Inhalte."
+      },
+      "no_products_text": {
+        "label": "Hinweis bei keinen Produkten",
+        "default": "Keine Support-Produkte gefunden."
+      },
+      "products_header": {
+        "content": "Produkte"
+      },
+      "products": {
+        "label": "Support-Produkte"
+      },
+      "products_info": {
+        "content": "Wählen Sie die Produkte aus, die auf der Support-Startseite angezeigt werden. Leer lassen, um automatisch alle Produkte mit verknüpften Support-Inhalten anzuzeigen."
+      },
+      "colors_header": {
+        "content": "Farben"
+      },
+      "color_background": {
+        "label": "Hintergrundfarbe"
+      },
+      "color_hero_background": {
+        "label": "Hintergrundfarbe des Headers"
+      },
+      "color_text": {
+        "label": "Textfarbe"
+      },
+      "color_muted": {
+        "label": "Sekundäre Textfarbe"
+      },
+      "color_accent": {
+        "label": "Akzentfarbe"
+      },
+      "color_accent_text": {
+        "label": "Akzent-Textfarbe"
+      },
+      "color_search_button": {
+        "label": "Farbe der Suchschaltfläche"
+      },
+      "color_card_background": {
+        "label": "Kartenhintergrund"
+      },
+      "color_border": {
+        "label": "Rahmenfarbe"
+      },
+      "color_input_background": {
+        "label": "Eingabehintergrund"
+      },
+      "content_header": {
+        "content": "Inhaltsanzeige"
+      },
+      "show_faq": {
+        "label": "FAQs anzeigen"
+      },
+      "show_videos": {
+        "label": "Getting Started anzeigen"
+      },
+      "show_tutorials": {
+        "label": "Operation & Features anzeigen"
+      },
+      "show_troubleshooting": {
+        "label": "Troubleshooting anzeigen"
+      },
+      "show_manuals": {
+        "label": "User manual anzeigen"
+      },
+      "show_firmware": {
+        "label": "Maintenance anzeigen"
+      },
+      "spacing_header": {
+        "content": "Abstand"
+      },
+      "padding_top": {
+        "label": "Abstand oben"
+      },
+      "padding_bottom": {
+        "label": "Abstand unten"
+      }
+    }
+  }
+}

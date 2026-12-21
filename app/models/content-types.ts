@@ -241,6 +241,16 @@ export function getContentTypeConfig(
   return getLocalizedContentType(key as ContentTypeKey, locale);
 }
 
+export const TRANSLATABLE_FIELD_KEYS: Record<ContentTypeKey, readonly string[]> = {
+  faq: ["question", "answer_html", "category"],
+  video_tutorial: ["title", "category", "video_url"],
+  tutorial: ["title", "body", "category"],
+  troubleshooting: ["title", "body_html", "category"],
+  manual: ["title", "category", "file_url"],
+  firmware: ["title", "category", "video_url", "file_url"],
+  category: ["name", "description"],
+};
+
 export function slugifyHandle(value: string): string {
   return value
     .toLowerCase()

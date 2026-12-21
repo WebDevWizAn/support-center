@@ -1,15 +1,25 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { createPortal } from "react-dom";
-import { useFetcher, useNavigate, useSearchParams } from "react-router";
+import { useFetcher, useLocation, useNavigate, useSearchParams } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import type { ContentTypeConfig, ContentTypeKey, FieldConfig } from "../models/content-types";
-import { CONTENT_TAB_KEYS, getLocalizedContentType } from "../models/content-types";
+import {
+  CONTENT_TAB_KEYS,
+  getLocalizedContentType,
+  TRANSLATABLE_FIELD_KEYS,
+} from "../models/content-types";
 import type { MetaobjectEntry } from "../utils/metaobjects.server";
+import type { ContentLanguageOption } from "../utils/translations.shared";
 import type { StoreProduct } from "../utils/products.shared";
 import {
   entryIncludesProduct,
   getProductTitles,
 } from "../utils/products.shared";
+import {
+  formatCategoryTags,
+  parseCategoryTags,
+  serializeCategoryTags,
+} from "../utils/category-tags.shared";
 import { isRichTextJson, richTextToHtml, richTextToPlainText } from "../utils/rich-text.shared";
 import { uploadFileToShopify } from "./rich-text/shopify-media";
 import { useI18n } from "../i18n/use-i18n";
@@ -23,12 +33,16 @@ interface ContentManagerProps {
   products: StoreProduct[];
   categories?: MetaobjectEntry[];
   tabCounts?: Record<string, number> | null;
+  contentLanguages?: ContentLanguageOption[];
+  selectedLanguage?: ContentLanguageOption;
+  translationError?: string | null;
 }
 
 type FieldValues = Record<string, string>;
 
 type FieldElement = HTMLElement & {
   value?: string;
+  values?: string[];
   checked?: boolean;
 };
 
@@ -134,51 +148,92 @@ function getPublishedCategoryNames(categories: MetaobjectEntry[]): string[] {
     .filter(Boolean);
 }
 
-/** 标签下拉选择组件 */
+/** 标签下拉多选组件 */
 function CategorySelectField({
   field,
   value,
   categories,
+  disabled,
   onChange,
 }: {
   field: FieldConfig;
   value: string;
   categories: MetaobjectEntry[];
+  disabled?: boolean;
   onChange: (key: string, value: string) => void;
 }) {
   const { t } = useI18n();
+  const popoverId = `category-multiselect-${field.key}`;
+  const selected = parseCategoryTags(value);
   const categoryNames = getPublishedCategoryNames(categories);
+  const options = [
+    ...selected.filter((name) => !categoryNames.includes(name)),
+    ...categoryNames,
+  ];
+  const displayValue =
+    selected.length > 0
+      ? formatCategoryTags(value)
+      : t("common.selectCategoryPlaceholder");
 
   return (
-    <s-select
-      label={field.label}
-      name={field.key}
-      value={value}
-      placeholder={t("common.selectCategory")}
-      details={
-        categoryNames.length === 0 ? t("common.categoriesHint") : undefined
-      }
-      onChange={(event) => {
-        onChange(field.key, readFieldValue(event.currentTarget as FieldElement));
-      }}
-    >
-      <s-option value="">{t("common.selectCategory")}</s-option>
-      {categoryNames.map((name) => (
-        <s-option key={name} value={name}>
-          {name}
-        </s-option>
-      ))}
-    </s-select>
+    <div className="category-multiselect">
+      <s-stack gap="small-200">
+        <s-text>{field.label}</s-text>
+        <s-button
+          commandFor={popoverId}
+          variant="secondary"
+          icon="caret-down"
+          disabled={disabled}
+          inlineSize="fill"
+        >
+          {displayValue}
+        </s-button>
+        <s-popover id={popoverId} inlineSize="320px" maxBlockSize="240px">
+          <s-box padding="small">
+            {options.length === 0 ? (
+              <s-text tone="neutral">{t("common.categoriesHint")}</s-text>
+            ) : (
+              <s-choice-list
+                label={field.label}
+                labelAccessibilityVisibility="exclusive"
+                name={field.key}
+                multiple
+                values={selected}
+                disabled={disabled}
+                onChange={(event) => {
+                  const nextValues =
+                    (event.currentTarget as FieldElement).values ?? [];
+                  onChange(field.key, serializeCategoryTags(nextValues));
+                }}
+              >
+                {options.map((name) => (
+                  <s-choice key={name} value={name}>
+                    {name}
+                  </s-choice>
+                ))}
+              </s-choice-list>
+            )}
+          </s-box>
+        </s-popover>
+        <s-text tone="neutral">
+          {options.length === 0
+            ? t("common.categoriesHint")
+            : t("common.selectCategory")}
+        </s-text>
+      </s-stack>
+    </div>
   );
 }
 
 function FileUploadField({
   field,
   value,
+  disabled,
   onChange,
 }: {
   field: FieldConfig;
   value: string;
+  disabled?: boolean;
   onChange: (key: string, value: string) => void;
 }) {
   const { t } = useI18n();
@@ -208,7 +263,7 @@ function FileUploadField({
         type="file"
         accept=".pdf,application/pdf"
         required={field.required && !value}
-        disabled={uploading}
+        disabled={uploading || disabled}
         onChange={handleChange}
       />
       {error ? <s-text tone="critical">{error}</s-text> : null}
@@ -227,17 +282,20 @@ function FileUploadField({
 function WebComponentField({
   field,
   value,
+  disabled,
   onChange,
 }: {
   field: FieldConfig;
   value: string;
+  disabled?: boolean;
   onChange: (key: string, value: string) => void;
 }) {
   if (field.inputType === "boolean") {
     return (
-      <s-checkbox
+      <s-switch
         label={field.label}
         checked={value === "true"}
+        disabled={disabled}
         onChange={(event) => {
           const target = event.currentTarget as FieldElement;
           onChange(field.key, target.checked ? "true" : "false");
@@ -253,6 +311,7 @@ function WebComponentField({
         value={value}
         placeholder={field.placeholder}
         required={field.required}
+        disabled={disabled}
         onInput={(event) => {
           onChange(field.key, readFieldValue(event.currentTarget as FieldElement));
         }}
@@ -266,6 +325,7 @@ function WebComponentField({
       value={value}
       placeholder={field.placeholder}
       required={field.required}
+      disabled={disabled}
       onInput={(event) => {
         onChange(field.key, readFieldValue(event.currentTarget as FieldElement));
       }}
@@ -277,13 +337,13 @@ function ContentField({
   field,
   value,
   categories,
-  contentKey,
+  disabled,
   onChange,
 }: {
   field: FieldConfig;
   value: string;
   categories: MetaobjectEntry[];
-  contentKey: ContentTypeKey;
+  disabled?: boolean;
   onChange: (key: string, value: string) => void;
 }) {
   if (
@@ -296,16 +356,19 @@ function ContentField({
         label={field.label}
         value={value}
         required={field.required}
-        onChange={(nextValue) => onChange(field.key, nextValue)}
+        onChange={(nextValue) => {
+          if (!disabled) onChange(field.key, nextValue);
+        }}
       />
     );
   }
 
-  if (contentKey === "faq" && field.key === "published") {
+  if (field.key === "published") {
     return (
       <s-switch
         label={field.label}
         checked={value === "true"}
+        disabled={disabled}
         onChange={(event) => {
           const target = event.currentTarget as FieldElement;
           onChange(field.key, target.checked ? "true" : "false");
@@ -320,16 +383,37 @@ function ContentField({
         field={field}
         value={value}
         categories={categories}
+        disabled={disabled}
         onChange={onChange}
       />
     );
   }
 
   if (field.inputType === "file") {
-    return <FileUploadField field={field} value={value} onChange={onChange} />;
+    return (
+      <FileUploadField
+        field={field}
+        value={value}
+        disabled={disabled}
+        onChange={onChange}
+      />
+    );
   }
 
-  return <WebComponentField field={field} value={value} onChange={onChange} />;
+  const cover = field.key === "video_url" ? youtubeCoverUrl(value) : "";
+  return (
+    <s-stack gap="small">
+      <WebComponentField
+        field={field}
+        value={value}
+        disabled={disabled}
+        onChange={onChange}
+      />
+      {cover ? (
+        <s-thumbnail src={cover} alt="" size="large"></s-thumbnail>
+      ) : null}
+    </s-stack>
+  );
 }
 
 function editorFields(fields: FieldConfig[]): FieldConfig[] {
@@ -359,6 +443,8 @@ function ContentForm({
   values,
   categories,
   isSubmitting,
+  translating,
+  canSave,
   onChange,
   onSave,
   onClose,
@@ -368,11 +454,17 @@ function ContentForm({
   values: FieldValues;
   categories: MetaobjectEntry[];
   isSubmitting: boolean;
+  translating: boolean;
+  canSave: boolean;
   onChange: (key: string, value: string) => void;
   onSave: () => void;
   onClose: () => void;
 }) {
   const { t } = useI18n();
+  const translatableKeys = new Set(TRANSLATABLE_FIELD_KEYS[config.key]);
+  const fields = editorFields(config.fields).filter((field) =>
+    translating ? translatableKeys.has(field.key) || field.key === "published" : true,
+  );
 
   const title =
     mode === "create"
@@ -424,13 +516,16 @@ function ContentForm({
         </div>
         <div className="content-modal__body">
           <s-stack gap="base">
-            {editorFields(config.fields).map((field) => (
+            {translating ? (
+              <s-banner tone="info">{t("contentManager.translationReadOnly")}</s-banner>
+            ) : null}
+            {fields.map((field) => (
               <ContentField
                 key={field.key}
                 field={field}
                 value={values[field.key] ?? ""}
                 categories={categories}
-                contentKey={config.key}
+                disabled={translating && !translatableKeys.has(field.key)}
                 onChange={onChange}
               />
             ))}
@@ -443,7 +538,7 @@ function ContentForm({
           <s-button
             variant="primary"
             onClick={onSave}
-            disabled={isSubmitting}
+            disabled={isSubmitting || !canSave}
             loading={isSubmitting}
           >
             {submitLabel}
@@ -459,11 +554,24 @@ function ContentForm({
 /*  表格中单元格值的格式化                                              */
 /* ------------------------------------------------------------------ */
 
-/** 截断过长的文本用于表格展示 */
-function truncateText(text: string, maxLength = 60): string {
-  if (!text) return "—";
-  if (text.length <= maxLength) return text;
-  return `${text.slice(0, maxLength)}…`;
+/** 表格单元格展示文本；空值显示占位符，超长由列宽截断 */
+function cellDisplayText(text: string): string {
+  return text || "—";
+}
+
+function youtubeCoverUrl(url: string): string {
+  const match = String(url).match(
+    /(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/,
+  );
+  return match ? `https://i.ytimg.com/vi/${match[1]}/hqdefault.jpg` : "";
+}
+
+function entryVideoCover(entry: MetaobjectEntry): string {
+  const fromUrl = youtubeCoverUrl(entry.fields.video_url ?? "");
+  if (fromUrl) return fromUrl;
+  const html = `${entry.fields.body ?? ""} ${entry.fields.body_html ?? ""} ${entry.fields.answer_html ?? ""}`;
+  const iframe = html.match(/<iframe\b[^>]*\bsrc=["']([^"']+)["']/i);
+  return iframe ? youtubeCoverUrl(iframe[1]) : "";
 }
 
 /** 根据字段类型返回适合表格展示的摘要文本 */
@@ -485,37 +593,83 @@ function getCellValue(
     return titles.join(", ");
   }
 
+  if (field.inputType === "category") {
+    return cellDisplayText(formatCategoryTags(raw));
+  }
+
   if (field.inputType === "richtext") {
-    return truncateText(richTextToPlainText(raw));
+    return cellDisplayText(richTextToPlainText(raw));
   }
 
   if (field.inputType === "html" || field.inputType === "textarea") {
-    const plainText = raw.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ");
-    return truncateText(plainText);
+    const plainText = raw.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim();
+    return cellDisplayText(plainText);
   }
 
-  return truncateText(raw);
+  return cellDisplayText(raw);
 }
 
 /* ------------------------------------------------------------------ */
 /*  选择要在表格中显示的列                                              */
 /* ------------------------------------------------------------------ */
 
+const BODY_COLUMN_KEYS = new Set(["answer_html", "answer", "body", "body_html"]);
+
+function isListLinkColumn(col: FieldConfig): boolean {
+  return col.inputType === "url" || col.inputType === "file";
+}
+
+function listLinkHref(value: string | null | undefined): string {
+  const raw = String(value ?? "").trim();
+  return /^https?:\/\//i.test(raw) ? raw : "";
+}
+
+function isFillColumn(col: FieldConfig): boolean {
+  return (
+    BODY_COLUMN_KEYS.has(col.key) ||
+    isListLinkColumn(col) ||
+    col.key === "description"
+  );
+}
+
+function listCellClassName(col: FieldConfig, config: ContentTypeConfig): string {
+  const fillClass = isFillColumn(col) ? " content-sort-list__cell--fill" : "";
+  if (col.key === "published") {
+    return "content-sort-list__cell content-sort-list__cell--published";
+  }
+  if (col.key === "category") {
+    return "content-sort-list__cell content-sort-list__cell--category";
+  }
+  if (col.key === config.listField) {
+    return "content-sort-list__cell content-sort-list__cell--title";
+  }
+  if (BODY_COLUMN_KEYS.has(col.key)) {
+    return `content-sort-list__cell content-sort-list__cell--body${fillClass}`;
+  }
+  if (isListLinkColumn(col)) {
+    return `content-sort-list__cell content-sort-list__cell--link${fillClass}`;
+  }
+  return `content-sort-list__cell${fillClass}`;
+}
+
 /** 获取表格展示的列（选前几个关键字段 + 状态） */
 function getTableColumns(config: ContentTypeConfig): FieldConfig[] {
-  // 始终包含 listField 对应的字段
   const columns: FieldConfig[] = [];
   const addedKeys = new Set<string>();
 
-  // 先加入列表标识字段
   const listField = config.fields.find((f) => f.key === config.listField);
   if (listField) {
     columns.push(listField);
     addedKeys.add(listField.key);
   }
 
-  // 再加入其他重要字段（排除排序和列表字段，最多再取 3 个）
-  const skipKeys = new Set(["sort_order", "published"]);
+  for (const field of config.fields) {
+    if (!BODY_COLUMN_KEYS.has(field.key) || addedKeys.has(field.key)) continue;
+    columns.push(field);
+    addedKeys.add(field.key);
+  }
+
+  const skipKeys = new Set(["sort_order", "published", "product_model", "category"]);
   for (const field of config.fields) {
     if (addedKeys.has(field.key) || skipKeys.has(field.key)) continue;
     if (columns.length >= 4) break;
@@ -523,13 +677,33 @@ function getTableColumns(config: ContentTypeConfig): FieldConfig[] {
     addedKeys.add(field.key);
   }
 
-  // 最后加入发布状态列
+  const categoryField = config.fields.find((f) => f.key === "category");
+  if (categoryField) {
+    columns.push(categoryField);
+  }
+
   const publishedField = config.fields.find((f) => f.key === "published");
   if (publishedField) {
     columns.push(publishedField);
   }
 
   return columns;
+}
+
+function listGridTemplate(columns: FieldConfig[]): string {
+  const flexibleColumns = columns.filter((col) => col.key !== "published");
+  const hasPublished = columns.some((col) => col.key === "published");
+  const tracks = ["max-content"];
+
+  flexibleColumns.forEach((col) => {
+    tracks.push(isFillColumn(col) ? "minmax(max-content, 1fr)" : "max-content");
+  });
+
+  if (hasPublished) {
+    tracks.push("max-content");
+  }
+  tracks.push("max-content");
+  return tracks.join(" ");
 }
 
 /* ------------------------------------------------------------------ */
@@ -543,11 +717,19 @@ export default function ContentManager({
   products,
   categories = [],
   tabCounts = null,
+  contentLanguages = [],
+  selectedLanguage,
+  translationError = null,
 }: ContentManagerProps) {
   const { t, locale } = useI18n();
   const shopify = useAppBridge();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
+  const translating = Boolean(selectedLanguage && !selectedLanguage.primary);
+  const canSaveTranslation =
+    !translating ||
+    Boolean(selectedLanguage?.available && selectedLanguage?.published);
   const fetcher = useFetcher<{ ok?: boolean; message?: string }>();
   const presetProduct = searchParams.get("product") ?? "";
   const filteredProduct = products.find((product) => product.handle === presetProduct);
@@ -610,6 +792,7 @@ export default function ContentManager({
   /* ---- 弹窗操作方法 ---- */
 
   const openCreateModal = () => {
+    if (translating) return;
     const values = emptyValues(config);
     if (
       presetProduct &&
@@ -663,12 +846,14 @@ export default function ContentManager({
     if (modalMode === "create") {
       const formData = new FormData();
       formData.set("intent", "create");
+      formData.set("contentLocale", selectedLanguage?.code ?? "primary");
       appendFieldValues(formData, config, values);
       fetcher.submit(formData, { method: "post" });
     } else if (editingId) {
       const formData = new FormData();
       formData.set("intent", "update");
       formData.set("id", editingId);
+      formData.set("contentLocale", selectedLanguage?.code ?? "primary");
       appendFieldValues(formData, config, values);
       fetcher.submit(formData, { method: "post" });
     }
@@ -714,6 +899,43 @@ export default function ContentManager({
         </s-box>
       ) : null}
 
+      {contentLanguages.length > 0 ? (
+        <s-box paddingBlock="small">
+          <s-stack gap="small">
+            <s-select
+              label={t("contentManager.language")}
+              value={selectedLanguage?.code ?? "primary"}
+              onChange={(event) => {
+                const nextCode = readFieldValue(event.currentTarget as FieldElement);
+                const params = new URLSearchParams(searchParams);
+                if (!nextCode || nextCode === "primary") {
+                  params.delete("lang");
+                } else {
+                  params.set("lang", nextCode);
+                }
+                const search = params.toString();
+                navigate(search ? `${location.pathname}?${search}` : location.pathname);
+              }}
+            >
+              {contentLanguages.map((language) => (
+                <s-option key={language.code} value={language.code}>
+                  {language.label}
+                </s-option>
+              ))}
+            </s-select>
+            {translationError ? (
+              <s-banner tone="critical">{translationError}</s-banner>
+            ) : null}
+            {translating && selectedLanguage && !selectedLanguage.available ? (
+              <s-banner tone="warning">{t("contentManager.localeUnavailable")}</s-banner>
+            ) : null}
+            {translating && selectedLanguage?.available && !selectedLanguage.published ? (
+              <s-banner tone="warning">{t("contentManager.localeUnpublished")}</s-banner>
+            ) : null}
+          </s-stack>
+        </s-box>
+      ) : null}
+
       {isContentTab ? (
         <s-box paddingBlock="small">
           <s-stack direction="inline" gap="small">
@@ -728,6 +950,9 @@ export default function ContentManager({
                   onClick={() => {
                     const params = new URLSearchParams();
                     if (presetProduct) params.set("product", presetProduct);
+                    if (selectedLanguage && !selectedLanguage.primary) {
+                      params.set("lang", selectedLanguage.code);
+                    }
                     const search = params.toString();
                     navigate(search ? `${tabConfig.routePath}?${search}` : tabConfig.routePath);
                   }}
@@ -751,9 +976,13 @@ export default function ContentManager({
         <s-stack gap="base">
           <s-grid gridTemplateColumns="1fr auto" gap="base" alignItems="center">
             <s-paragraph>{config.description}</s-paragraph>
-            <s-button variant="primary" onClick={openCreateModal}>
-              {t("common.add", { name: config.singularName })}
-            </s-button>
+            {translating ? (
+              <s-text tone="neutral">{t("contentManager.createInDefaultLanguage")}</s-text>
+            ) : (
+              <s-button variant="primary" onClick={openCreateModal}>
+                {t("common.add", { name: config.singularName })}
+              </s-button>
+            )}
           </s-grid>
 
           {orderedEntries.length === 0 ? (
@@ -764,33 +993,44 @@ export default function ContentManager({
             </s-text>
           ) : (
             <s-stack gap="small">
-              <s-text tone="neutral">{t("contentManager.dragHint")}</s-text>
-              <div className="content-sort-list">
-                <div
-                  className="content-sort-list__header"
-                  style={{
-                    gridTemplateColumns: `40px repeat(${tableColumns.length}, minmax(100px, 1fr)) auto`,
-                  }}
-                >
-                  <span>{t("contentManager.reorder")}</span>
+              {translating ? null : (
+                <s-text tone="neutral">{t("contentManager.dragHint")}</s-text>
+              )}
+              <div
+                className="content-sort-list"
+                style={{
+                  gridTemplateColumns: listGridTemplate(tableColumns),
+                }}
+              >
+                <div className="content-sort-list__header">
+                  <span className="content-sort-list__cell">{t("contentManager.reorder")}</span>
                   {tableColumns.map((col) => (
-                    <span key={col.key}>{col.label}</span>
+                    <span
+                      key={col.key}
+                      className={listCellClassName(col, config)}
+                    >
+                      {col.label}
+                    </span>
                   ))}
-                  <span>{t("contentManager.actions")}</span>
+                  <span className="content-sort-list__cell content-sort-list__cell--actions">{t("contentManager.actions")}</span>
                 </div>
                 {orderedEntries.map((entry, index) => (
                   <div
                     key={entry.id}
                     className="content-sort-list__row"
-                    style={{
-                      gridTemplateColumns: `40px repeat(${tableColumns.length}, minmax(100px, 1fr)) auto`,
-                    }}
-                    draggable
-                    onDragStart={() => {
+                    draggable={!translating}
+                    onDragStart={(event) => {
+                      if (translating) return;
+                      const target = event.target as HTMLElement | null;
+                      if (target?.closest("s-link, a")) {
+                        event.preventDefault();
+                        return;
+                      }
                       dragIndex.current = index;
                     }}
                     onDragOver={(event) => event.preventDefault()}
                     onDrop={() => {
+                      if (translating) return;
                       const from = dragIndex.current;
                       dragIndex.current = null;
                       if (from == null || from === index) return;
@@ -808,30 +1048,81 @@ export default function ContentManager({
                       ⋮⋮
                     </span>
                     {tableColumns.map((col) => (
-                      <span key={`${entry.id}-${col.key}`}>
+                      <span
+                        key={`${entry.id}-${col.key}`}
+                        className={listCellClassName(col, config)}
+                        title={
+                          col.key === "published"
+                            ? undefined
+                            : getCellValue(entry, col, products, t)
+                        }
+                      >
                         {col.key === "published" ? (
                           <s-badge
                             tone={isPublished(entry) ? "success" : "warning"}
                           >
                             {getCellValue(entry, col, products, t)}
                           </s-badge>
+                        ) : col.key === config.listField ? (
+                          <span className="content-sort-list__title-row">
+                            {entryVideoCover(entry) ? (
+                              <s-thumbnail
+                                src={entryVideoCover(entry)}
+                                alt=""
+                                size="small"
+                              ></s-thumbnail>
+                            ) : null}
+                            <span className="content-sort-list__text">
+                              {getCellValue(entry, col, products, t)}
+                            </span>
+                            {translating ? (
+                              <s-badge
+                                tone={
+                                  entry.translationStatus === "translated"
+                                    ? "success"
+                                    : "warning"
+                                }
+                              >
+                                {entry.translationStatus === "translated"
+                                  ? t("contentManager.translated")
+                                  : t("contentManager.untranslated")}
+                              </s-badge>
+                            ) : null}
+                          </span>
+                        ) : isListLinkColumn(col) &&
+                          listLinkHref(entry.fields[col.key]) ? (
+                          <s-link
+                            href={listLinkHref(entry.fields[col.key])}
+                            target="_blank"
+                            onClick={(event) => event.stopPropagation()}
+                          >
+                            <span className="content-sort-list__text">
+                              {getCellValue(entry, col, products, t)}
+                            </span>
+                          </s-link>
                         ) : (
-                          getCellValue(entry, col, products, t)
+                          <span className="content-sort-list__text">
+                            {getCellValue(entry, col, products, t)}
+                          </span>
                         )}
                       </span>
                     ))}
-                    <s-stack direction="inline" gap="small">
-                      <s-button onClick={() => openEditModal(entry)}>
-                        {t("common.edit")}
-                      </s-button>
-                      <s-button
-                        tone="critical"
-                        onClick={() => submitDelete(entry.id)}
-                        disabled={isSubmitting}
-                      >
-                        {t("common.delete")}
-                      </s-button>
-                    </s-stack>
+                    <span className="content-sort-list__cell content-sort-list__cell--actions">
+                      <s-stack direction="inline" gap="small">
+                        <s-button onClick={() => openEditModal(entry)}>
+                          {t("common.edit")}
+                        </s-button>
+                        {translating ? null : (
+                          <s-button
+                            tone="critical"
+                            onClick={() => submitDelete(entry.id)}
+                            disabled={isSubmitting}
+                          >
+                            {t("common.delete")}
+                          </s-button>
+                        )}
+                      </s-stack>
+                    </span>
                   </div>
                 ))}
               </div>
@@ -848,6 +1139,8 @@ export default function ContentManager({
         values={formValues}
         categories={categories}
         isSubmitting={isSubmitting}
+        translating={translating}
+        canSave={canSaveTranslation}
         onChange={updateFormValue}
         onSave={handleSave}
         onClose={closeModal}

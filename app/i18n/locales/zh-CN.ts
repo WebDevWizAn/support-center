@@ -53,7 +53,8 @@ export const zhCN: MessageTree = {
     productPickerError: "无法打开产品选择器，请确认账号有查看产品权限。",
     noProducts: "尚未选择产品。",
     noCategory: "无标签",
-    selectCategory: "请选择标签",
+    selectCategory: "可选择多个标签",
+    selectCategoryPlaceholder: "请选择标签",
   },
   contentManager: {
     storefrontBody:
@@ -97,6 +98,14 @@ export const zhCN: MessageTree = {
     uploadingPdf: "正在上传 PDF…",
     viewPdf: "查看已上传的 PDF",
     pdfHint: "请上传 PDF 文件。",
+    language: "内容语言",
+    untranslated: "未翻译",
+    translated: "已翻译",
+    createInDefaultLanguage: "请先在默认语言下创建内容，再切换到其他语言补充译文。",
+    localeUnavailable: "店铺尚未启用该语言。请到 Shopify 后台的语言设置中添加后再翻译。",
+    localeUnpublished: "该语言尚未发布。请到 Shopify 后台发布后再在前台显示译文。",
+    translationReadOnly: "翻译语言下，产品、排序和发布状态保持只读。",
+    sharedFields: "共用信息",
   },
   fields: {
     question: {
@@ -237,6 +246,11 @@ export const zhCN: MessageTree = {
     youtubeRequired: "请输入有效的 YouTube 链接。",
     maintenanceMediaRequired: "请填写 YouTube 链接或上传 SOP PDF。",
     missingEntryId: "缺少条目 ID。",
+    createInDefaultLanguage: "请先在默认语言下创建内容，再切换到其他语言补充译文。",
+    localeUnavailable: "店铺尚未启用该语言。请到 Shopify 后台的语言设置中添加后再翻译。",
+    localeUnpublished: "该语言尚未发布。请到 Shopify 后台发布后再在前台显示译文。",
+    translationSaved: "译文已保存。",
+    translationLoadFailed: "无法读取店铺语言或译文。请重新授权应用后再试。",
   },
   placeholders: {
     faq_title: "如何重置设备？",
