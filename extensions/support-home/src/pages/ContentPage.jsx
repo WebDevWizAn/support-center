@@ -11,9 +11,7 @@ import {
   entryIncludesProduct,
   findType,
   loadWorkspace,
-  pickProducts,
   saveEntry,
-  selectedProductLabels,
   tableColumns,
 } from '../content.js';
 
@@ -145,10 +143,14 @@ export default function ContentPage({type}) {
   }
 
   function openEdit(entry) {
+    const next = editorValues(config, entry);
+    if (productHandle && config.fields.some((field) => field.key === 'product_model')) {
+      next.product_model = productHandle;
+    }
     setMode('edit');
     setEditingId(entry.id);
     setOriginals(entry.fields);
-    setValues(editorValues(config, entry));
+    setValues(next);
     setOpenToken((current) => current + 1);
   }
 
@@ -161,7 +163,11 @@ export default function ContentPage({type}) {
     setSaving(true);
     setError('');
     try {
-      await saveEntry(config, mode === 'create' ? null : editingId, values, originals);
+      const payload = {...values};
+      if (productHandle && config.fields.some((field) => field.key === 'product_model')) {
+        payload.product_model = productHandle;
+      }
+      await saveEntry(config, mode === 'create' ? null : editingId, payload, originals);
       modal.current?.hideOverlay();
       shopify.toast?.show(mode === 'create' ? `已创建${config.singular}。` : `已更新${config.singular}。`);
       await refresh();
@@ -187,16 +193,8 @@ export default function ContentPage({type}) {
     }
   }
 
-  async function chooseProducts() {
-    try {
-      update('product_model', await pickProducts(values.product_model ?? '', products));
-    } catch {
-      shopify.toast?.show('无法打开产品选择器，请确认账号有查看产品权限。', {isError: true});
-    }
-  }
-
   const title = product ? `正在管理 ${product.title} 的内容` : null;
-  const sectionHeading = product ? `${product.title}的${config.heading}` : `全部${config.heading}`;
+  const sectionHeading = isCategory ? `全部${config.heading}` : undefined;
 
   return (
     <s-page heading={isCategory ? config.heading : '内容管理'} inlineSize="large">
@@ -214,16 +212,19 @@ export default function ContentPage({type}) {
       {!isCategory ? (
         <s-box paddingBlock="small">
           <s-stack direction="inline" gap="small">
-            {NAV_TYPES.map((tab) => (
-              <s-button
-                key={tab.key}
-                variant={tab.key === config.key ? 'primary' : 'secondary'}
-                onClick={() => route(contentPath(tab.key, productHandle))}
-              >
-                {tab.heading}
-                {tabCounts ? <s-badge>{String(tabCounts[tab.key] ?? 0)}</s-badge> : null}
-              </s-button>
-            ))}
+            {NAV_TYPES.map((tab) => {
+              const isActive = tab.key === config.key;
+              return (
+                <s-button
+                  key={tab.key}
+                  variant={isActive ? 'primary' : 'secondary'}
+                  onClick={() => route(contentPath(tab.key, productHandle))}
+                >
+                  {tab.heading}
+                  {tabCounts ? <s-badge>{String(tabCounts[tab.key] ?? 0)}</s-badge> : null}
+                </s-button>
+              );
+            })}
           </s-stack>
         </s-box>
       ) : null}
@@ -301,16 +302,14 @@ export default function ContentPage({type}) {
           取消
         </s-button>
         <s-stack gap="base">
-          {config.fields.map((field) => (
+          {editorFields(config.fields).map((field) => (
             <Field
               key={field.key}
               config={config}
               field={field}
               value={values[field.key] ?? ''}
-              products={products}
               categoryNames={categoryNames}
               onChange={update}
-              onPickProducts={chooseProducts}
             />
           ))}
         </s-stack>
@@ -319,7 +318,18 @@ export default function ContentPage({type}) {
   );
 }
 
-function Field({config, field, value, products, categoryNames, onChange, onPickProducts}) {
+function editorFields(fields) {
+  const visible = fields.filter((field) => field.input !== 'products');
+  const category = visible.filter((field) => field.key === 'category');
+  const published = visible.filter((field) => field.key === 'published');
+  const rest = visible.filter(
+    (field) => field.key !== 'category' && field.key !== 'published',
+  );
+
+  return [...rest, ...category, ...published];
+}
+
+function Field({config, field, value, categoryNames, onChange}) {
   if (config.key === 'faq' && field.key === 'published') {
     return (
       <s-switch
@@ -337,31 +347,6 @@ function Field({config, field, value, products, categoryNames, onChange, onPickP
         checked={value === 'true'}
         onChange={(event) => onChange(field.key, event.currentTarget.checked ? 'true' : 'false')}
       ></s-checkbox>
-    );
-  }
-
-  if (field.input === 'products') {
-    const selected = selectedProductLabels(value, products);
-    return (
-      <s-stack gap="small">
-        <s-text type="strong">{field.label}</s-text>
-        <s-button variant="secondary" onClick={onPickProducts}>
-          {selected.length > 0 ? '更改产品' : '选择产品'}
-        </s-button>
-        {selected.length === 0 ? (
-          <s-text tone="neutral">尚未选择产品。</s-text>
-        ) : (
-          <s-stack gap="small">
-            <s-text tone="neutral">{`已选择 ${selected.length} 个产品`}</s-text>
-            <s-stack direction="inline" gap="small">
-              {selected.map((item) => (
-                <s-badge key={item.handle}>{item.title}</s-badge>
-              ))}
-            </s-stack>
-          </s-stack>
-        )}
-        <s-text tone="neutral">点击按钮在弹窗中搜索并选择适用产品。</s-text>
-      </s-stack>
     );
   }
 

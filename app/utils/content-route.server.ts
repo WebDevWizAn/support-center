@@ -89,6 +89,15 @@ export async function contentAction(
   const t = createTranslator(locale);
   const formData = await request.formData();
   const intent = String(formData.get("intent") ?? "");
+  const productHandle = new URL(request.url).searchParams.get("product") ?? "";
+
+  if (
+    contentKey !== "category" &&
+    productHandle &&
+    (intent === "create" || intent === "update")
+  ) {
+    formData.set("product_model", productHandle);
+  }
 
   try {
     if (intent === "create") {

@@ -8,11 +8,7 @@ import type { MetaobjectEntry } from "../utils/metaobjects.server";
 import type { StoreProduct } from "../utils/products.shared";
 import {
   entryIncludesProduct,
-  formatProductHandles,
   getProductTitles,
-  getSelectedProductLabels,
-  getSelectionIdsFromHandles,
-  parseProductHandles,
 } from "../utils/products.shared";
 import { richTextToHtml, richTextToPlainText } from "../utils/rich-text.shared";
 import { useI18n } from "../i18n/use-i18n";
@@ -109,21 +105,6 @@ function appendFieldValues(
   }
 }
 
-type PickedProduct = {
-  id: string;
-  handle?: string;
-  title?: string;
-};
-
-type AppBridgeWithResourcePicker = ReturnType<typeof useAppBridge> & {
-  resourcePicker: (options: {
-    type: "product";
-    multiple: boolean;
-    action: "select";
-    selectionIds?: Array<{ id: string }>;
-  }) => Promise<PickedProduct[] | undefined>;
-};
-
 /* ------------------------------------------------------------------ */
 /*  表单字段组件                                                       */
 /* ------------------------------------------------------------------ */
@@ -171,72 +152,6 @@ function CategorySelectField({
         </s-option>
       ))}
     </s-select>
-  );
-}
-
-function ProductSelectField({
-  field,
-  value,
-  products,
-  onChange,
-}: {
-  field: FieldConfig;
-  value: string;
-  products: StoreProduct[];
-  onChange: (key: string, value: string) => void;
-}) {
-  const { t } = useI18n();
-  const shopify = useAppBridge() as AppBridgeWithResourcePicker;
-  const selectedProducts = getSelectedProductLabels(value, products);
-
-  const openPicker = async () => {
-    try {
-      const selected = await shopify.resourcePicker({
-        type: "product",
-        multiple: true,
-        action: "select",
-        selectionIds: getSelectionIdsFromHandles(
-          parseProductHandles(value),
-          products,
-        ),
-      });
-
-      if (!selected) return;
-
-      const handles = selected
-        .map((product) => product.handle)
-        .filter((handle): handle is string => Boolean(handle));
-
-      onChange(field.key, formatProductHandles(handles));
-    } catch {
-      shopify.toast.show(t("common.productPickerError"), { isError: true });
-    }
-  };
-
-  return (
-    <s-stack gap="small">
-      <s-text type="strong">{field.label}</s-text>
-      <s-button variant="secondary" onClick={openPicker}>
-        {selectedProducts.length > 0
-          ? t("common.changeProducts")
-          : t("common.selectProducts")}
-      </s-button>
-      {selectedProducts.length === 0 ? (
-        <s-text tone="neutral">{t("common.noProducts")}</s-text>
-      ) : (
-        <s-stack gap="small">
-          <s-text tone="neutral">
-            {t("common.productsSelected", { count: selectedProducts.length })}
-          </s-text>
-          <s-stack direction="inline" gap="small">
-            {selectedProducts.map((product) => (
-              <s-badge key={product.handle}>{product.title}</s-badge>
-            ))}
-          </s-stack>
-        </s-stack>
-      )}
-      <s-text tone="neutral">{t("common.productsHint")}</s-text>
-    </s-stack>
   );
 }
 
@@ -292,14 +207,12 @@ function WebComponentField({
 function ContentField({
   field,
   value,
-  products,
   categories,
   contentKey,
   onChange,
 }: {
   field: FieldConfig;
   value: string;
-  products: StoreProduct[];
   categories: MetaobjectEntry[];
   contentKey: ContentTypeKey;
   onChange: (key: string, value: string) => void;
@@ -332,17 +245,6 @@ function ContentField({
     );
   }
 
-  if (field.inputType === "products") {
-    return (
-      <ProductSelectField
-        field={field}
-        value={value}
-        products={products}
-        onChange={onChange}
-      />
-    );
-  }
-
   if (field.inputType === "category") {
     return (
       <CategorySelectField
@@ -357,6 +259,17 @@ function ContentField({
   return <WebComponentField field={field} value={value} onChange={onChange} />;
 }
 
+function editorFields(fields: FieldConfig[]): FieldConfig[] {
+  const visible = fields.filter((field) => field.inputType !== "products");
+  const category = visible.filter((field) => field.key === "category");
+  const published = visible.filter((field) => field.key === "published");
+  const rest = visible.filter(
+    (field) => field.key !== "category" && field.key !== "published",
+  );
+
+  return [...rest, ...category, ...published];
+}
+
 /* ------------------------------------------------------------------ */
 /*  弹窗表单组件                                                       */
 /* ------------------------------------------------------------------ */
@@ -368,7 +281,6 @@ function ContentForm({
   mode,
   config,
   values,
-  products,
   categories,
   isSubmitting,
   onChange,
@@ -378,7 +290,6 @@ function ContentForm({
   mode: ModalMode;
   config: ContentTypeConfig;
   values: FieldValues;
-  products: StoreProduct[];
   categories: MetaobjectEntry[];
   isSubmitting: boolean;
   onChange: (key: string, value: string) => void;
@@ -437,12 +348,11 @@ function ContentForm({
         </div>
         <div className="content-modal__body">
           <s-stack gap="base">
-            {config.fields.map((field) => (
+            {editorFields(config.fields).map((field) => (
               <ContentField
                 key={field.key}
                 field={field}
                 value={values[field.key] ?? ""}
-                products={products}
                 categories={categories}
                 contentKey={config.key}
                 onChange={onChange}
@@ -632,9 +542,16 @@ export default function ContentManager({
   };
 
   const openEditModal = (entry: MetaobjectEntry) => {
+    const values = valuesFromEntry(config, entry);
+    if (
+      presetProduct &&
+      config.fields.some((field) => field.key === "product_model")
+    ) {
+      values.product_model = presetProduct;
+    }
     setModalMode("edit");
     setEditingId(entry.id);
-    setFormValues(valuesFromEntry(config, entry));
+    setFormValues(values);
     setFormOpen(true);
   };
 
@@ -650,16 +567,24 @@ export default function ContentManager({
   /* ---- 表单提交方法 ---- */
 
   const handleSave = () => {
+    const values = { ...formValues };
+    if (
+      presetProduct &&
+      config.fields.some((field) => field.key === "product_model")
+    ) {
+      values.product_model = presetProduct;
+    }
+
     if (modalMode === "create") {
       const formData = new FormData();
       formData.set("intent", "create");
-      appendFieldValues(formData, config, formValues);
+      appendFieldValues(formData, config, values);
       fetcher.submit(formData, { method: "post" });
     } else if (editingId) {
       const formData = new FormData();
       formData.set("intent", "update");
       formData.set("id", editingId);
-      appendFieldValues(formData, config, formValues);
+      appendFieldValues(formData, config, values);
       fetcher.submit(formData, { method: "post" });
     }
   };
@@ -735,12 +660,7 @@ export default function ContentManager({
 
       <s-section
         heading={
-          presetProduct
-            ? t("products.filteredSection", {
-                product: filteredProductTitle,
-                name: config.heading,
-              })
-            : t("common.all", { name: config.heading })
+          isContentTab ? undefined : t("common.all", { name: config.heading })
         }
       >
         <s-stack gap="base">
@@ -822,7 +742,6 @@ export default function ContentManager({
         mode={modalMode}
         config={config}
         values={formValues}
-        products={products}
         categories={categories}
         isSubmitting={isSubmitting}
         onChange={updateFormValue}

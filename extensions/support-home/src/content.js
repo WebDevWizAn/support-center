@@ -305,24 +305,6 @@ export function tableColumns(config) {
   return columns;
 }
 
-export async function pickProducts(current, products) {
-  const tokens = new Set(parseProductHandles(current).map((item) => item.toLowerCase()));
-  const selectionIds = products
-    .filter(
-      (product) =>
-        tokens.has(product.handle.toLowerCase()) || tokens.has(product.title.trim().toLowerCase()),
-    )
-    .map((product) => ({id: product.id}));
-  const selected = await shopify.resourcePicker({
-    type: "product",
-    multiple: true,
-    action: "select",
-    selectionIds,
-  });
-  if (!selected) return current;
-  return selected.map((product) => product.handle).filter(Boolean).join(",");
-}
-
 let workspaceCache = null;
 
 export function clearWorkspace() {
