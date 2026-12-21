@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "lymow-support-center",
+  "compatibility_date": "2026-10-23",
+  "compatibility_flags": ["nodejs_compat"],
+  "main": "./workers/app.ts",
+  "observability": {
+    "enabled": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "lymow-support-center-sessions",
+      "database_id": "09ac3461-5977-42a4-b3dd-a46e3c768fa3",
+      "migrations_dir": "migrations"
+    }
+  ]
+}
