@@ -43,7 +43,7 @@
 .rich-text-editor__modal {
   position: fixed;
   inset: 0;
-  z-index: 800;
+  z-index: 1200;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -260,4 +260,63 @@
 .rich-text-editor__content .ProseMirror-selectednode {
   outline: 2px solid #2c6ecb;
   outline-offset: 2px;
+}
+
+.rich-text-editor__upload {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 72px;
+  padding: 16px;
+  border: 1px dashed #8a8a8a;
+  border-radius: 12px;
+  background: #f7f7f7;
+  color: #303030;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.rich-text-editor__upload input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.rich-text-editor__media-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.rich-text-editor__media-item {
+  appearance: none;
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 4px;
+  overflow: hidden;
+  border: 1px solid #c9cccf;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.rich-text-editor__media-item img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.rich-text-editor__media-item span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 88px;
+  color: #616161;
+  font-size: 13px;
 }

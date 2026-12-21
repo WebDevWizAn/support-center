@@ -10,8 +10,8 @@ name = "lymow support center"
 scopes = "write_metaobjects,write_metaobject_definitions,read_metaobjects,read_products,write_files"
 
 [metaobjects.app.faq]
-name = "FAQ"
-description = "Frequently asked questions for the help center"
+name = "FAQs"
+description = "FAQ answers with images and text"
 
   [metaobjects.app.faq.access]
   admin = "merchant_read_write"
@@ -25,7 +25,10 @@ required = true
 [metaobjects.app.faq.fields.answer]
 name = "Answer"
 type = "rich_text_field"
-required = true
+
+[metaobjects.app.faq.fields.answer_html]
+name = "Answer HTML"
+type = "multi_line_text_field"
 
 [metaobjects.app.faq.fields.category]
 name = "Tag"
@@ -44,8 +47,8 @@ name = "Published"
 type = "boolean"
 
 [metaobjects.app.video_tutorial]
-name = "Video Tutorial"
-description = "Video tutorials for the help center"
+name = "Getting Started"
+description = "YouTube videos for getting started"
 
   [metaobjects.app.video_tutorial.access]
   admin = "merchant_read_write"
@@ -86,8 +89,8 @@ name = "Published"
 type = "boolean"
 
 [metaobjects.app.tutorial]
-name = "Tutorial"
-description = "Step-by-step tutorials for the help center"
+name = "Operation & Features"
+description = "Articles with images or YouTube videos"
 
   [metaobjects.app.tutorial.access]
   admin = "merchant_read_write"
@@ -120,8 +123,8 @@ name = "Published"
 type = "boolean"
 
 [metaobjects.app.manual]
-name = "Manual"
-description = "Product manuals and documentation"
+name = "User manual"
+description = "User manual PDF files"
 
   [metaobjects.app.manual.access]
   admin = "merchant_read_write"
@@ -137,7 +140,7 @@ name = "Description"
 type = "multi_line_text_field"
 
 [metaobjects.app.manual.fields.file_url]
-name = "File URL"
+name = "PDF File"
 type = "url"
 required = true
 
@@ -162,8 +165,8 @@ name = "Published"
 type = "boolean"
 
 [metaobjects.app.firmware]
-name = "Firmware"
-description = "Firmware downloads and release notes"
+name = "Maintenance"
+description = "Maintenance videos and SOP PDF files"
 
   [metaobjects.app.firmware.access]
   admin = "merchant_read_write"
@@ -177,12 +180,18 @@ required = true
 [metaobjects.app.firmware.fields.version]
 name = "Version"
 type = "single_line_text_field"
-required = true
 
 [metaobjects.app.firmware.fields.file_url]
-name = "File URL"
+name = "SOP PDF"
 type = "url"
-required = true
+
+[metaobjects.app.firmware.fields.video_url]
+name = "YouTube URL"
+type = "url"
+
+[metaobjects.app.firmware.fields.category]
+name = "Tag"
+type = "single_line_text_field"
 
 [metaobjects.app.firmware.fields.release_notes]
 name = "Release Notes"
@@ -220,7 +229,10 @@ required = true
 [metaobjects.app.troubleshooting.fields.body]
 name = "Body"
 type = "rich_text_field"
-required = true
+
+[metaobjects.app.troubleshooting.fields.body_html]
+name = "Body HTML"
+type = "multi_line_text_field"
 
 [metaobjects.app.troubleshooting.fields.category]
 name = "Tag"

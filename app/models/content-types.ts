@@ -15,6 +15,7 @@ export type FieldInputType =
   | "textarea"
   | "richtext"
   | "url"
+  | "file"
   | "number"
   | "boolean"
   | "products"
@@ -72,7 +73,7 @@ const CONTENT_TYPE_DEFINITIONS: Record<ContentTypeKey, ContentTypeDefinition> = 
       SHARED_FIELDS.productModel,
       SHARED_FIELDS.category,
       { key: "question", inputType: "text", required: true, placeholderKey: "placeholders.faq_title" },
-      { key: "answer", inputType: "richtext", required: true },
+      { key: "answer_html", inputType: "html", required: true },
       SHARED_FIELDS.sortOrder,
       SHARED_FIELDS.published,
     ],
@@ -86,9 +87,7 @@ const CONTENT_TYPE_DEFINITIONS: Record<ContentTypeKey, ContentTypeDefinition> = 
       SHARED_FIELDS.productModel,
       { key: "category", inputType: "category", placeholderKey: "placeholders.video_category" },
       { key: "title", inputType: "text", required: true, placeholderKey: "placeholders.video_title" },
-      { key: "description", inputType: "textarea", placeholderKey: "placeholders.video_description" },
       { key: "video_url", inputType: "url", required: true },
-      { key: "thumbnail_url", inputType: "url" },
       SHARED_FIELDS.sortOrder,
       SHARED_FIELDS.published,
     ],
@@ -116,7 +115,7 @@ const CONTENT_TYPE_DEFINITIONS: Record<ContentTypeKey, ContentTypeDefinition> = 
       SHARED_FIELDS.productModel,
       { key: "category", inputType: "category", placeholderKey: "placeholders.troubleshooting_category" },
       { key: "title", inputType: "text", required: true, placeholderKey: "placeholders.troubleshooting_title" },
-      { key: "body", inputType: "richtext", required: true },
+      { key: "body_html", inputType: "html", required: true },
       SHARED_FIELDS.sortOrder,
       SHARED_FIELDS.published,
     ],
@@ -130,9 +129,7 @@ const CONTENT_TYPE_DEFINITIONS: Record<ContentTypeKey, ContentTypeDefinition> = 
       SHARED_FIELDS.productModel,
       { key: "category", inputType: "category", placeholderKey: "placeholders.manual_category" },
       { key: "title", inputType: "text", required: true, placeholderKey: "placeholders.manual_title" },
-      { key: "description", inputType: "textarea", placeholderKey: "placeholders.manual_description" },
-      { key: "file_url", inputType: "url", required: true, placeholderKey: "placeholders.manual_file" },
-      { key: "version", inputType: "text" },
+      { key: "file_url", inputType: "file", required: true, placeholderKey: "placeholders.manual_file" },
       SHARED_FIELDS.sortOrder,
       SHARED_FIELDS.published,
     ],
@@ -146,10 +143,8 @@ const CONTENT_TYPE_DEFINITIONS: Record<ContentTypeKey, ContentTypeDefinition> = 
       SHARED_FIELDS.productModel,
       SHARED_FIELDS.category,
       { key: "title", inputType: "text", required: true, placeholderKey: "placeholders.firmware_title" },
-      { key: "version", inputType: "text", required: true },
-      { key: "file_url", inputType: "url", required: true, placeholderKey: "placeholders.firmware_file" },
-      { key: "release_notes", inputType: "richtext" },
-      { key: "compatible_products", inputType: "textarea" },
+      { key: "video_url", inputType: "url" },
+      { key: "file_url", inputType: "file", placeholderKey: "placeholders.firmware_file" },
       SHARED_FIELDS.sortOrder,
       SHARED_FIELDS.published,
     ],
@@ -208,7 +203,13 @@ export function getLocalizedContentType(
     heading: t(`content.${key}.heading`),
     description: t(`content.${key}.description`),
     singularName: t(`content.${key}.singularName`),
-    fields: definition.fields.map((field) => localizeField(field, t)),
+    fields: definition.fields.map((field) => {
+      const localized = localizeField(field, t);
+      if (key === "firmware" && field.key === "file_url") {
+        localized.label = t("fields.sop_pdf.label");
+      }
+      return localized;
+    }),
   };
 }
 
@@ -216,13 +217,18 @@ export const CONTENT_TYPE_KEYS = Object.keys(
   CONTENT_TYPE_DEFINITIONS,
 ) as ContentTypeKey[];
 
-/** 仪表盘统计用的内容类型列表（排除 category） */
-export const DASHBOARD_CONTENT_TYPE_KEYS = CONTENT_TYPE_KEYS.filter(
-  (key) => key !== "category",
-);
+/** 内容分类展示顺序 */
+export const CONTENT_TAB_KEYS = [
+  "video_tutorial",
+  "tutorial",
+  "troubleshooting",
+  "firmware",
+  "faq",
+  "manual",
+] as const satisfies readonly ContentTypeKey[];
 
-/** 内容管理页面的 Tabs 用的内容类型列表（排除 category） */
-export const CONTENT_TAB_KEYS = DASHBOARD_CONTENT_TYPE_KEYS;
+/** 仪表盘统计用的内容类型列表（排除 category） */
+export const DASHBOARD_CONTENT_TYPE_KEYS = CONTENT_TAB_KEYS;
 
 export function getContentTypeConfig(
   key: string,

@@ -9,15 +9,15 @@ export const CONTENT_TYPES = [
   {
     key: "faq",
     metaobjectType: "$app:faq",
-    heading: "常见问题",
+    heading: "FAQs",
     singular: "FAQ",
-    description: "管理帮助中心中展示的常见问题。",
+    description: "编写带图片和文字的常见问题。",
     listField: "question",
     fields: [
       product,
       category,
       {key: "question", input: "text", label: "问题", required: true},
-      {key: "answer", input: "richtext", label: "回答", required: true},
+      {key: "answer_html", input: "html", label: "回答", required: true},
       sort,
       published,
     ],
@@ -25,17 +25,15 @@ export const CONTENT_TYPES = [
   {
     key: "video_tutorial",
     metaobjectType: "$app:video_tutorial",
-    heading: "视频教程",
-    singular: "视频教程",
-    description: "管理嵌入帮助中心的视频教程。",
+    heading: "Getting Started",
+    singular: "Getting Started",
+    description: "添加 YouTube 入门视频。",
     listField: "title",
     fields: [
       product,
       category,
       {key: "title", input: "text", label: "标题", required: true},
-      {key: "description", input: "textarea", label: "描述"},
-      {key: "video_url", input: "url", label: "视频链接", required: true},
-      {key: "thumbnail_url", input: "url", label: "封面链接"},
+      {key: "video_url", input: "url", label: "YouTube 链接", required: true},
       sort,
       published,
     ],
@@ -43,9 +41,9 @@ export const CONTENT_TYPES = [
   {
     key: "tutorial",
     metaobjectType: "$app:tutorial",
-    heading: "图文教程",
-    singular: "教程",
-    description: "管理分步骤图文教程。",
+    heading: "Operation & Features",
+    singular: "Operation & Features",
+    description: "编写带图片或 YouTube 视频的操作说明。",
     listField: "title",
     fields: [
       product,
@@ -59,15 +57,15 @@ export const CONTENT_TYPES = [
   {
     key: "troubleshooting",
     metaobjectType: "$app:troubleshooting",
-    heading: "故障排查",
-    singular: "故障排查",
-    description: "管理常见问题排查与解决方案。",
+    heading: "Troubleshooting",
+    singular: "Troubleshooting",
+    description: "编写带图片或 YouTube 视频的排障文章。",
     listField: "title",
     fields: [
       product,
       category,
       {key: "title", input: "text", label: "标题", required: true},
-      {key: "body", input: "richtext", label: "正文", required: true},
+      {key: "body_html", input: "html", label: "正文", required: true},
       sort,
       published,
     ],
@@ -75,17 +73,15 @@ export const CONTENT_TYPES = [
   {
     key: "manual",
     metaobjectType: "$app:manual",
-    heading: "产品手册",
-    singular: "手册",
-    description: "管理可下载的产品手册与文档。",
+    heading: "User manual",
+    singular: "User manual",
+    description: "上传用户手册 PDF。",
     listField: "title",
     fields: [
       product,
       category,
       {key: "title", input: "text", label: "标题", required: true},
-      {key: "description", input: "textarea", label: "描述"},
-      {key: "file_url", input: "url", label: "文件链接", required: true},
-      {key: "version", input: "text", label: "版本"},
+      {key: "file_url", input: "file", label: "PDF 文档", required: true},
       sort,
       published,
     ],
@@ -93,18 +89,16 @@ export const CONTENT_TYPES = [
   {
     key: "firmware",
     metaobjectType: "$app:firmware",
-    heading: "固件下载",
-    singular: "固件",
-    description: "管理固件下载与更新说明。",
+    heading: "Maintenance",
+    singular: "Maintenance",
+    description: "添加维护视频或 SOP PDF。",
     listField: "title",
     fields: [
       product,
       category,
       {key: "title", input: "text", label: "标题", required: true},
-      {key: "version", input: "text", label: "版本", required: true},
-      {key: "file_url", input: "url", label: "文件链接", required: true},
-      {key: "release_notes", input: "richtext", label: "更新说明"},
-      {key: "compatible_products", input: "textarea", label: "兼容产品"},
+      {key: "video_url", input: "url", label: "YouTube 链接"},
+      {key: "file_url", input: "file", label: "SOP PDF"},
       sort,
       published,
     ],
@@ -125,7 +119,18 @@ export const CONTENT_TYPES = [
   },
 ];
 
-export const NAV_TYPES = CONTENT_TYPES.filter((type) => type.key !== "category");
+const NAV_ORDER = [
+  "video_tutorial",
+  "tutorial",
+  "troubleshooting",
+  "firmware",
+  "faq",
+  "manual",
+];
+
+export const NAV_TYPES = NAV_ORDER.map((key) =>
+  CONTENT_TYPES.find((type) => type.key === key),
+).filter(Boolean);
 
 const TYPE_PATHS = {
   faq: "/content/faq",
@@ -210,6 +215,14 @@ export async function saveEntry(config, id, values, originals) {
   if (missing) {
     throw new Error(`${missing.label}为必填项。`);
   }
+  const videoUrl = fields.find((item) => item.key === "video_url")?.value ?? "";
+  const fileUrl = fields.find((item) => item.key === "file_url")?.value ?? "";
+  if (videoUrl && !isYoutubeUrl(videoUrl)) {
+    throw new Error("请输入有效的 YouTube 链接。");
+  }
+  if (config.key === "firmware" && !videoUrl && !fileUrl) {
+    throw new Error("请填写 YouTube 链接或上传 SOP PDF。");
+  }
 
   if (id) {
     const data = await adminQuery(UPDATE_MUTATION, {id, metaobject: {fields}});
@@ -225,6 +238,16 @@ export async function saveEntry(config, id, values, originals) {
     },
   });
   throwOnErrors(data.metaobjectCreate?.userErrors);
+}
+
+export async function reorderEntries(ids) {
+  for (const [index, id] of ids.entries()) {
+    const data = await adminQuery(UPDATE_MUTATION, {
+      id,
+      metaobject: {fields: [{key: "sort_order", value: String(index)}]},
+    });
+    throwOnErrors(data.metaobjectUpdate?.userErrors);
+  }
 }
 
 export async function deleteEntry(id) {
@@ -243,7 +266,16 @@ export function emptyValues(config) {
 
 export function editorValues(config, entry) {
   return Object.fromEntries(
-    config.fields.map((field) => [field.key, editorText(field, entry.fields[field.key] ?? "")]),
+    config.fields.map((field) => {
+      const raw = entry.fields[field.key] ?? "";
+      const fallback =
+        !raw && field.key === "answer_html"
+          ? entry.fields.answer ?? ""
+          : !raw && field.key === "body_html"
+            ? entry.fields.body ?? ""
+            : raw;
+      return [field.key, editorText(field, fallback)];
+    }),
   );
 }
 
@@ -368,8 +400,30 @@ function normalizeEntry(node) {
 }
 
 function editorText(field, raw) {
-  if (field.input === "richtext") return richTextToPlain(raw);
+  if ((field.input === "richtext" || field.input === "html") && isRichText(raw)) {
+    return richTextToHtml(raw);
+  }
   return raw ?? "";
+}
+
+function richTextToHtml(value) {
+  const trimmed = String(value ?? "").trim();
+  if (!isRichText(trimmed)) return trimmed;
+  const document = JSON.parse(trimmed);
+  return (document.children ?? [])
+    .map((node) => {
+      const text = walk(node).replace(/\n+$/g, "");
+      return text ? `<p>${escapeHtml(text)}</p>` : "";
+    })
+    .join("");
+}
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 function storedValue(field, text, original) {
@@ -395,6 +449,97 @@ function walk(node) {
   const children = Array.isArray(node.children) ? node.children.map(walk) : [];
   if (node.type === "paragraph" || node.type === "heading") return `${children.join("")}\n`;
   return children.join("");
+}
+
+export function isYoutubeUrl(value) {
+  return /(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)[^&?/]+/.test(String(value ?? ""));
+}
+
+export function youtubeEmbedUrl(value) {
+  const text = String(value ?? "");
+  const match = text.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([^&?/]+)/);
+  return match ? `https://www.youtube.com/embed/${match[1]}` : "";
+}
+
+export async function uploadShopifyImage(file) {
+  const staged = await adminQuery(
+    `#graphql
+      mutation SupportHomeStagedUpload($input: [StagedUploadInput!]!) {
+        stagedUploadsCreate(input: $input) {
+          stagedTargets {
+            url
+            resourceUrl
+            parameters { name value }
+          }
+          userErrors { message }
+        }
+      }`,
+    {
+      input: [
+        {
+          resource: "IMAGE",
+          filename: file.name,
+          mimeType: file.type || "image/jpeg",
+          fileSize: String(file.size),
+          httpMethod: "POST",
+        },
+      ],
+    },
+  );
+  throwOnErrors(staged.stagedUploadsCreate?.userErrors);
+  const target = staged.stagedUploadsCreate?.stagedTargets?.[0];
+  if (!target?.url || !target.resourceUrl) {
+    throw new Error("获取上传凭证失败");
+  }
+
+  const uploadForm = new FormData();
+  for (const parameter of target.parameters ?? []) {
+    if (parameter?.name) uploadForm.append(parameter.name, parameter.value ?? "");
+  }
+  uploadForm.append("file", file);
+  const uploadResponse = await fetch(target.url, {method: "POST", body: uploadForm});
+  if (!uploadResponse.ok) throw new Error("图片上传失败");
+
+  const created = await adminQuery(
+    `#graphql
+      mutation SupportHomeFileCreate($files: [FileCreateInput!]!) {
+        fileCreate(files: $files) {
+          files { id fileStatus }
+          userErrors { message }
+        }
+      }`,
+    {
+      files: [
+        {
+          contentType: "IMAGE",
+          originalSource: target.resourceUrl,
+          alt: file.name,
+        },
+      ],
+    },
+  );
+  throwOnErrors(created.fileCreate?.userErrors);
+  const fileId = created.fileCreate?.files?.[0]?.id;
+  if (!fileId) throw new Error("Shopify 资源注册失败");
+
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    const queried = await adminQuery(
+      `#graphql
+        query SupportHomeFile($id: ID!) {
+          node(id: $id) {
+            ... on File { id fileStatus }
+            ... on MediaImage { image { url } }
+          }
+        }`,
+      {id: fileId},
+    );
+    const node = queried.node;
+    if (node?.fileStatus === "READY" && node.image?.url) return node.image.url;
+    if (node?.fileStatus === "FAILED") throw new Error("Shopify 处理图片失败");
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+
+  throw new Error("Shopify 处理超时");
 }
 
 function isRichText(value) {

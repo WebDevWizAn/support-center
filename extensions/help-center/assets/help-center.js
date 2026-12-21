@@ -43,7 +43,32 @@
     const text = String(value || "");
     if (!text.trim()) return "";
     if (/<[a-z][\s\S]*>/i.test(text)) return text;
+    const richHtml = richTextJsonToHtml(text);
+    if (richHtml) return richHtml;
     return escapeHtml(text).replace(/\n/g, "<br>");
+  }
+
+  function richTextJsonToHtml(value) {
+    try {
+      const documentNode = JSON.parse(value);
+      if (documentNode?.type !== "root" || !Array.isArray(documentNode.children)) {
+        return "";
+      }
+      return documentNode.children
+        .map((node) => {
+          const text = walkRichText(node);
+          return text ? `<p>${escapeHtml(text)}</p>` : "";
+        })
+        .join("");
+    } catch {
+      return "";
+    }
+  }
+
+  function walkRichText(node) {
+    if (!node || typeof node !== "object") return "";
+    if (node.type === "text") return node.value || "";
+    return Array.isArray(node.children) ? node.children.map(walkRichText).join("") : "";
   }
 
   function interpolate(template, vars) {
@@ -154,12 +179,17 @@
       this.items = dataNode ? JSON.parse(dataNode.textContent || "[]") : [];
 
       for (const item of this.items) {
+        if (item.bodyHtml) item.bodyHtml = renderStoredText(item.bodyHtml);
         item.productModels = parseModels(
           item.productModel,
           item.compatibleProducts,
         );
         item.searchText = normalize(item.searchText);
       }
+
+      this.items.sort(
+        (left, right) => Number(left.sortOrder || 0) - Number(right.sortOrder || 0),
+      );
 
       this.tabDefinitions = this.buildTabDefinitions();
       this.supportProducts = this.buildSupportProducts();
@@ -177,17 +207,8 @@
         tabs.push({
           id: "video",
           types: ["video"],
-          label: this.i18n.tabVideos || "视频教程",
+          label: this.i18n.tabVideos || "Getting Started",
           icon: "video",
-        });
-      }
-
-      if (this.showFlags.faq) {
-        tabs.push({
-          id: "faq",
-          types: ["faq"],
-          label: this.i18n.tabFaq || "常见问题",
-          icon: "faq",
         });
       }
 
@@ -195,7 +216,7 @@
         tabs.push({
           id: "tutorial",
           types: ["tutorial"],
-          label: this.i18n.tabTutorials || "图文教程",
+          label: this.i18n.tabTutorials || "Operation & Features",
           icon: "tutorial",
         });
       }
@@ -204,19 +225,34 @@
         tabs.push({
           id: "troubleshooting",
           types: ["troubleshooting"],
-          label: this.i18n.tabTroubleshooting || "故障排查",
+          label: this.i18n.tabTroubleshooting || "Troubleshooting",
           icon: "troubleshooting",
         });
       }
 
-      if (this.showFlags.manual || this.showFlags.firmware) {
+      if (this.showFlags.firmware) {
         tabs.push({
-          id: "download",
-          types: [
-            ...(this.showFlags.manual ? ["manual"] : []),
-            ...(this.showFlags.firmware ? ["firmware"] : []),
-          ],
-          label: this.i18n.tabDownload || "下载",
+          id: "maintenance",
+          types: ["firmware"],
+          label: this.i18n.tabFirmware || "Maintenance",
+          icon: "download",
+        });
+      }
+
+      if (this.showFlags.faq) {
+        tabs.push({
+          id: "faq",
+          types: ["faq"],
+          label: this.i18n.tabFaq || "FAQs",
+          icon: "faq",
+        });
+      }
+
+      if (this.showFlags.manual) {
+        tabs.push({
+          id: "manual",
+          types: ["manual"],
+          label: this.i18n.tabManuals || "User manual",
           icon: "download",
         });
       }
@@ -611,6 +647,11 @@
         case "troubleshooting":
           this.results.innerHTML = this.renderFaqList(tabItems);
           break;
+        case "maintenance":
+          this.results.innerHTML = this.renderMaintenanceList(tabItems);
+          this.bindVideoCards();
+          break;
+        case "manual":
         case "download":
           this.results.innerHTML = this.renderDownloadSections(tabItems);
           break;
@@ -681,6 +722,40 @@
               </article>
             `,
             )
+            .join("")}
+        </div>
+      `;
+    }
+
+    renderMaintenanceList(items) {
+      return `
+        <div class="help-center__article-list">
+          ${items
+            .map((item) => {
+              const thumb = getVideoThumbnail(item);
+              return `
+                <article class="help-center__download-item">
+                  <div class="help-center__download-info">
+                    <h3>${escapeHtml(item.title)}</h3>
+                    ${
+                      item.videoUrl
+                        ? `<button type="button" class="help-center__video-card help-center__video-card--inline" data-video-url="${escapeHtml(item.videoUrl)}" data-video-title="${escapeHtml(item.title)}">
+                            <div class="help-center__video-thumb">
+                              ${thumb ? `<img src="${escapeHtml(thumb)}" alt="${escapeHtml(item.title)}" loading="lazy">` : ""}
+                              <span class="help-center__video-play">${PLAY_ICON}</span>
+                            </div>
+                          </button>`
+                        : ""
+                    }
+                  </div>
+                  ${
+                    item.fileUrl
+                      ? `<a class="help-center__download-btn" href="${escapeHtml(item.fileUrl)}" target="_blank" rel="noopener">${escapeHtml(this.i18n.downloadFirmware || "下载 SOP")}</a>`
+                      : ""
+                  }
+                </article>
+              `;
+            })
             .join("")}
         </div>
       `;

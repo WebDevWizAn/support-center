@@ -34,7 +34,7 @@ export default function HomePage() {
       <s-section heading="内容概览">
         <s-stack gap="base">
           <s-paragraph>
-            先选择产品，再管理这个产品的常见问题、视频教程、图文指南、故障排查、产品手册和固件下载。
+            先选择产品，再管理这个产品的 Getting Started、Operation & Features、Troubleshooting、Maintenance、FAQs 和 User manual。
           </s-paragraph>
           {error ? <s-banner tone="critical">{error}</s-banner> : null}
           {!workspace && !error ? <s-spinner accessibilityLabel="正在加载"></s-spinner> : null}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { createPortal } from "react-dom";
 import { useFetcher, useNavigate, useSearchParams } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
@@ -10,7 +10,8 @@ import {
   entryIncludesProduct,
   getProductTitles,
 } from "../utils/products.shared";
-import { richTextToHtml, richTextToPlainText } from "../utils/rich-text.shared";
+import { isRichTextJson, richTextToHtml, richTextToPlainText } from "../utils/rich-text.shared";
+import { uploadFileToShopify } from "./rich-text/shopify-media";
 import { useI18n } from "../i18n/use-i18n";
 import RichTextEditor from "./RichTextEditor";
 import "./ContentManager.css";
@@ -70,16 +71,32 @@ function valuesFromEntry(
 
   for (const field of config.fields) {
     const rawValue = entry.fields[field.key] ?? values[field.key];
+    const fallbackValue =
+      !rawValue && field.key === "answer_html"
+        ? entry.fields.answer ?? ""
+        : !rawValue && field.key === "body_html"
+          ? entry.fields.body ?? ""
+          : rawValue;
     if (field.inputType === "richtext") {
-      values[field.key] = richTextToHtml(rawValue);
+      values[field.key] = richTextToHtml(fallbackValue);
     } else if (field.inputType === "textarea") {
-      values[field.key] = multilineToEditorHtml(rawValue);
+      values[field.key] = multilineToEditorHtml(fallbackValue);
+    } else if (field.inputType === "html") {
+      values[field.key] = isRichTextJson(fallbackValue)
+        ? richTextToHtml(fallbackValue)
+        : fallbackValue;
     } else {
-      values[field.key] = rawValue;
+      values[field.key] = fallbackValue;
     }
   }
 
   return values;
+}
+
+function nextSortOrder(entries: MetaobjectEntry[]): number {
+  return (
+    Math.max(-1, ...entries.map((entry) => Number(entry.fields.sort_order || 0))) + 1
+  );
 }
 
 function getListLabel(entry: MetaobjectEntry, config: ContentTypeConfig): string {
@@ -152,6 +169,58 @@ function CategorySelectField({
         </s-option>
       ))}
     </s-select>
+  );
+}
+
+function FileUploadField({
+  field,
+  value,
+  onChange,
+}: {
+  field: FieldConfig;
+  value: string;
+  onChange: (key: string, value: string) => void;
+}) {
+  const { t } = useI18n();
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    if (!file) return;
+
+    setUploading(true);
+    setError("");
+    try {
+      const url = await uploadFileToShopify(file);
+      onChange(field.key, url);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : t("messages.somethingWrong"));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <s-stack gap="small">
+      <s-text type="strong">{field.label}</s-text>
+      <input
+        type="file"
+        accept=".pdf,application/pdf"
+        required={field.required && !value}
+        disabled={uploading}
+        onChange={handleChange}
+      />
+      {error ? <s-text tone="critical">{error}</s-text> : null}
+      {uploading ? <s-text tone="neutral">{t("contentManager.uploadingPdf")}</s-text> : null}
+      {value ? (
+        <s-link href={value} target="_blank">
+          {t("contentManager.viewPdf")}
+        </s-link>
+      ) : (
+        <s-text tone="neutral">{t("contentManager.pdfHint")}</s-text>
+      )}
+    </s-stack>
   );
 }
 
@@ -256,6 +325,10 @@ function ContentField({
     );
   }
 
+  if (field.inputType === "file") {
+    return <FileUploadField field={field} value={value} onChange={onChange} />;
+  }
+
   return <WebComponentField field={field} value={value} onChange={onChange} />;
 }
 
@@ -264,7 +337,10 @@ function editorFields(fields: FieldConfig[]): FieldConfig[] {
   const category = visible.filter((field) => field.key === "category");
   const published = visible.filter((field) => field.key === "published");
   const rest = visible.filter(
-    (field) => field.key !== "category" && field.key !== "published",
+    (field) =>
+      field.key !== "category" &&
+      field.key !== "published" &&
+      field.key !== "sort_order",
   );
 
   return [...rest, ...category, ...published];
@@ -495,6 +571,12 @@ export default function ContentManager({
   const [formValues, setFormValues] = useState<FieldValues>(() =>
     emptyValues(config),
   );
+  const [orderedEntries, setOrderedEntries] = useState(visibleEntries);
+  const dragIndex = useRef<number | null>(null);
+
+  useEffect(() => {
+    setOrderedEntries(visibleEntries);
+  }, [visibleEntries]);
 
   const isSubmitting = fetcher.state !== "idle";
 
@@ -534,6 +616,9 @@ export default function ContentManager({
       config.fields.some((field) => field.key === "product_model")
     ) {
       values.product_model = presetProduct;
+    }
+    if (config.fields.some((field) => field.key === "sort_order")) {
+      values.sort_order = String(nextSortOrder(entries));
     }
     setModalMode("create");
     setEditingId(null);
@@ -671,38 +756,59 @@ export default function ContentManager({
             </s-button>
           </s-grid>
 
-          {visibleEntries.length === 0 ? (
+          {orderedEntries.length === 0 ? (
             <s-text tone="neutral">
               {presetProduct
                 ? t("products.noEntriesForProduct", { name: config.singularName })
                 : t("common.noEntries")}
             </s-text>
           ) : (
-            <s-table>
-              <s-table-header-row>
-                {tableColumns.map((col, index) => (
-                  <s-table-header
-                    key={col.key}
-                    listSlot={
-                      index === 0
-                        ? "primary"
-                        : col.key === "published"
-                          ? "secondary"
-                          : "labeled"
-                    }
+            <s-stack gap="small">
+              <s-text tone="neutral">{t("contentManager.dragHint")}</s-text>
+              <div className="content-sort-list">
+                <div
+                  className="content-sort-list__header"
+                  style={{
+                    gridTemplateColumns: `40px repeat(${tableColumns.length}, minmax(100px, 1fr)) auto`,
+                  }}
+                >
+                  <span>{t("contentManager.reorder")}</span>
+                  {tableColumns.map((col) => (
+                    <span key={col.key}>{col.label}</span>
+                  ))}
+                  <span>{t("contentManager.actions")}</span>
+                </div>
+                {orderedEntries.map((entry, index) => (
+                  <div
+                    key={entry.id}
+                    className="content-sort-list__row"
+                    style={{
+                      gridTemplateColumns: `40px repeat(${tableColumns.length}, minmax(100px, 1fr)) auto`,
+                    }}
+                    draggable
+                    onDragStart={() => {
+                      dragIndex.current = index;
+                    }}
+                    onDragOver={(event) => event.preventDefault()}
+                    onDrop={() => {
+                      const from = dragIndex.current;
+                      dragIndex.current = null;
+                      if (from == null || from === index) return;
+                      const next = [...orderedEntries];
+                      const [moved] = next.splice(from, 1);
+                      next.splice(index, 0, moved);
+                      setOrderedEntries(next);
+                      const formData = new FormData();
+                      formData.set("intent", "reorder");
+                      formData.set("ids", JSON.stringify(next.map((item) => item.id)));
+                      fetcher.submit(formData, { method: "post" });
+                    }}
                   >
-                    {col.label}
-                  </s-table-header>
-                ))}
-                <s-table-header listSlot="inline">
-                  {t("contentManager.actions")}
-                </s-table-header>
-              </s-table-header-row>
-              <s-table-body>
-                {visibleEntries.map((entry) => (
-                  <s-table-row key={entry.id}>
+                    <span className="content-drag-handle" aria-hidden="true">
+                      ⋮⋮
+                    </span>
                     {tableColumns.map((col) => (
-                      <s-table-cell key={`${entry.id}-${col.key}`}>
+                      <span key={`${entry.id}-${col.key}`}>
                         {col.key === "published" ? (
                           <s-badge
                             tone={isPublished(entry) ? "success" : "warning"}
@@ -712,26 +818,24 @@ export default function ContentManager({
                         ) : (
                           getCellValue(entry, col, products, t)
                         )}
-                      </s-table-cell>
+                      </span>
                     ))}
-                    <s-table-cell>
-                      <s-stack direction="inline" gap="small">
-                        <s-button onClick={() => openEditModal(entry)}>
-                          {t("common.edit")}
-                        </s-button>
-                        <s-button
-                          tone="critical"
-                          onClick={() => submitDelete(entry.id)}
-                          disabled={isSubmitting}
-                        >
-                          {t("common.delete")}
-                        </s-button>
-                      </s-stack>
-                    </s-table-cell>
-                  </s-table-row>
+                    <s-stack direction="inline" gap="small">
+                      <s-button onClick={() => openEditModal(entry)}>
+                        {t("common.edit")}
+                      </s-button>
+                      <s-button
+                        tone="critical"
+                        onClick={() => submitDelete(entry.id)}
+                        disabled={isSubmitting}
+                      >
+                        {t("common.delete")}
+                      </s-button>
+                    </s-stack>
+                  </div>
                 ))}
-              </s-table-body>
-            </s-table>
+              </div>
+            </s-stack>
           )}
         </s-stack>
       </s-section>

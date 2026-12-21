@@ -85,7 +85,20 @@ function buildFieldInputs(
     fields.push({ key: field.key, value });
   }
 
+  const videoUrl = fields.find((field) => field.key === "video_url")?.value ?? "";
+  const fileUrl = fields.find((field) => field.key === "file_url")?.value ?? "";
+  if (videoUrl && !isYoutubeUrl(videoUrl)) {
+    throw new Error(t("messages.youtubeRequired"));
+  }
+  if (config.key === "firmware" && !videoUrl && !fileUrl) {
+    throw new Error(t("messages.maintenanceMediaRequired"));
+  }
+
   return fields;
+}
+
+function isYoutubeUrl(value: string): boolean {
+  return /(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)[^&?/]+/.test(value);
 }
 
 function buildHandle(config: ContentTypeConfig, formData: FormData): string {
@@ -252,6 +265,37 @@ export async function updateMetaobject(
 
   const node = json.data?.metaobjectUpdate?.metaobject as GraphqlMetaobjectNode;
   return normalizeMetaobject(node);
+}
+
+export async function updateSortOrders(
+  admin: AdminApiContext,
+  ids: string[],
+): Promise<void> {
+  for (const [index, id] of ids.entries()) {
+    const response = await admin.graphql(
+      `#graphql
+        mutation SupportCenterReorderMetaobject($id: ID!, $metaobject: MetaobjectUpdateInput!) {
+          metaobjectUpdate(id: $id, metaobject: $metaobject) {
+            metaobject { id }
+            userErrors { field message }
+          }
+        }`,
+      {
+        variables: {
+          id,
+          metaobject: {
+            fields: [{ key: "sort_order", value: String(index) }],
+          },
+        },
+      },
+    );
+
+    const json = await response.json();
+    const userErrors = json.data?.metaobjectUpdate?.userErrors ?? [];
+    if (userErrors.length > 0) {
+      throw new Error(userErrors.map((error: { message: string }) => error.message).join(", "));
+    }
+  }
 }
 
 export async function deleteMetaobject(

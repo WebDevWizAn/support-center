@@ -1,6 +1,12 @@
 import type { ActionFunctionArgs } from "react-router";
 import { authenticate } from "../shopify.server";
 
+function graphqlError(payload: unknown): string | null {
+  if (!payload || typeof payload !== "object" || !("errors" in payload)) return null;
+  const errors = (payload as { errors?: { message?: string }[] }).errors;
+  return errors?.[0]?.message ?? null;
+}
+
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { admin } = await authenticate.admin(request);
   const formData = await request.formData();
@@ -49,6 +55,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     );
 
     const resJson = await response.json();
+    const stagedError = graphqlError(resJson);
+    if (stagedError) {
+      return Response.json({ error: stagedError }, { status: 500 });
+    }
     return Response.json(resJson.data.stagedUploadsCreate);
   }
 
@@ -99,6 +109,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     );
 
     const resJson = await response.json();
+    const createError = graphqlError(resJson);
+    if (createError) {
+      return Response.json({ error: createError }, { status: 500 });
+    }
     return Response.json(resJson.data.fileCreate);
   }
 
@@ -136,6 +150,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     );
 
     const resJson = await response.json();
+    const queryError = graphqlError(resJson);
+    if (queryError) {
+      return Response.json({ error: queryError }, { status: 500 });
+    }
     const node = resJson.data.node;
     let fileUrl = "";
     if (node) {
@@ -199,6 +217,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     );
 
     const resJson = await response.json();
+    const listError = graphqlError(resJson);
+    if (listError) {
+      return Response.json({ error: listError }, { status: 500 });
+    }
     const filesData = resJson.data?.files || { edges: [], pageInfo: { hasNextPage: false } };
 
     // 后端进行 __typename 强类型物理拦截过滤

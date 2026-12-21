@@ -22,8 +22,17 @@ interface MediaPage {
 
 function errorMessage(value: unknown, fallback: string): string {
   if (!value || typeof value !== "object") return fallback;
-  const errors = (value as { userErrors?: { message?: string }[] }).userErrors;
-  return errors?.[0]?.message || fallback;
+  const record = value as { error?: string; userErrors?: { message?: string }[] };
+  return record.userErrors?.[0]?.message || record.error || fallback;
+}
+
+async function readJson(response: Response, fallback: string): Promise<unknown> {
+  const text = await response.text();
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw new Error(fallback);
+  }
 }
 
 export async function listShopifyMedia(
@@ -31,7 +40,7 @@ export async function listShopifyMedia(
   search: string,
   cursor: string | null,
 ): Promise<MediaPage> {
-  let query = type === "image" ? "file_type:IMAGE" : "file_type:VIDEO";
+  let query = type === "image" ? "media_type:IMAGE" : "media_type:VIDEO";
   if (search.trim()) {
     query += ` AND (filename:*${search}* OR alt:*${search}*)`;
   }
@@ -42,15 +51,19 @@ export async function listShopifyMedia(
   body.append("query", query);
   if (cursor) body.append("after", cursor);
 
-  const response = await fetch("/app/upload", { method: "POST", body });
-  if (!response.ok) {
-    throw new Error("媒体库加载失败");
-  }
-
-  const data = (await response.json()) as {
+  const response = await fetch("/app/upload", {
+    method: "POST",
+    body,
+    credentials: "include",
+  });
+  const data = (await readJson(response, "媒体库加载失败")) as {
+    error?: string;
     edges?: { node?: ShopifyFileNode }[];
     pageInfo?: { hasNextPage?: boolean; endCursor?: string | null };
   };
+  if (!response.ok || data.error) {
+    throw new Error(data.error || "媒体库加载失败");
+  }
 
   const files = (data.edges ?? []).map((edge) => {
     const node = edge.node ?? {};
@@ -72,7 +85,7 @@ export async function listShopifyMedia(
       previewUrl,
       alt: node.alt || "",
     };
-  });
+  }).filter((file) => file.url);
 
   return {
     files,
@@ -88,9 +101,13 @@ export async function uploadFileToShopify(file: File): Promise<string> {
   signForm.set("mimeType", file.type);
   signForm.set("fileSize", file.size.toString());
 
-  const signResponse = await fetch("/app/upload", { method: "POST", body: signForm });
-  if (!signResponse.ok) throw new Error("获取上传凭证失败");
-  const signData = (await signResponse.json()) as {
+  const signResponse = await fetch("/app/upload", {
+    method: "POST",
+    body: signForm,
+    credentials: "include",
+  });
+  const signData = (await readJson(signResponse, "获取上传凭证失败")) as {
+    error?: string;
     userErrors?: { message?: string }[];
     stagedTargets?: {
       url?: string;
@@ -98,7 +115,7 @@ export async function uploadFileToShopify(file: File): Promise<string> {
       parameters?: { name?: string; value?: string }[];
     }[];
   };
-  if (signData.userErrors?.length) {
+  if (!signResponse.ok || signData.error || signData.userErrors?.length) {
     throw new Error(errorMessage(signData, "获取上传凭证失败"));
   }
   const target = signData.stagedTargets?.[0];
@@ -125,12 +142,16 @@ export async function uploadFileToShopify(file: File): Promise<string> {
   const registerResponse = await fetch("/app/upload", {
     method: "POST",
     body: registerForm,
+    credentials: "include",
   });
-  if (!registerResponse.ok) throw new Error("Shopify 资源注册失败");
-  const registerData = (await registerResponse.json()) as {
+  const registerData = (await readJson(registerResponse, "Shopify 资源注册失败")) as {
+    error?: string;
     userErrors?: { message?: string }[];
     files?: { id?: string }[];
   };
+  if (!registerResponse.ok || registerData.error) {
+    throw new Error(errorMessage(registerData, "Shopify 资源注册失败"));
+  }
   if (registerData.userErrors?.length) {
     throw new Error(errorMessage(registerData, "Shopify 资源注册失败"));
   }
@@ -141,8 +162,15 @@ export async function uploadFileToShopify(file: File): Promise<string> {
     const queryForm = new FormData();
     queryForm.set("intent", "fileQuery");
     queryForm.set("fileId", fileId);
-    const queryResponse = await fetch("/app/upload", { method: "POST", body: queryForm });
-    const queryData = (await queryResponse.json()) as { status?: string; url?: string };
+    const queryResponse = await fetch("/app/upload", {
+      method: "POST",
+      body: queryForm,
+      credentials: "include",
+    });
+    const queryData = (await readJson(queryResponse, "Shopify 处理文件失败")) as {
+      status?: string;
+      url?: string;
+    };
     if (queryData.status === "READY" && queryData.url) return queryData.url;
     if (queryData.status === "FAILED") throw new Error("Shopify 处理文件失败");
     await new Promise((resolve) => setTimeout(resolve, 1000));

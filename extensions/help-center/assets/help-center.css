@@ -795,6 +795,16 @@
   margin-top: 0;
 }
 
+.help-center__rich-text img,
+.help-center__faq-answer img,
+.help-center__article-body img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 12px 0;
+  border-radius: 8px;
+}
+
 
 /* =====================================================
    响应式断点

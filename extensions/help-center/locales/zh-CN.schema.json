@@ -72,22 +72,22 @@
         "content": "内容显示"
       },
       "show_faq": {
-        "label": "显示常见问题"
+        "label": "显示 FAQs"
       },
       "show_videos": {
-        "label": "显示视频教程"
+        "label": "显示 Getting Started"
       },
       "show_tutorials": {
-        "label": "显示图文教程"
+        "label": "显示 Operation & Features"
       },
       "show_troubleshooting": {
-        "label": "显示故障排查"
+        "label": "显示 Troubleshooting"
       },
       "show_manuals": {
-        "label": "显示产品手册"
+        "label": "显示 User manual"
       },
       "show_firmware": {
-        "label": "显示固件"
+        "label": "显示 Maintenance"
       },
       "spacing_header": {
         "content": "间距"

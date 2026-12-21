@@ -208,6 +208,7 @@ function replaceMediaSrc(editor: Editor, fromSrc: string, toSrc: string) {
     }
   });
   if (changed) editor.view.dispatch(transaction);
+  return changed;
 }
 
 function removeMediaSrc(editor: Editor, src: string) {
@@ -271,6 +272,10 @@ export default function RichTextEditor({
   const [pickerSearch, setPickerSearch] = useState("");
   const [pickerHasNext, setPickerHasNext] = useState(false);
   const [pickerCursor, setPickerCursor] = useState<string | null>(null);
+  const [pickerError, setPickerError] = useState("");
+  const [mediaError, setMediaError] = useState("");
+  const savedRange = useRef<{ from: number; to: number } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [youtubeOpen, setYoutubeOpen] = useState(false);
   const [youtubeUrl, setYoutubeUrl] = useState("");
   const [youtubeInvalid, setYoutubeInvalid] = useState(false);
@@ -281,6 +286,7 @@ export default function RichTextEditor({
   const editor = useEditor({
     extensions: createRichTextExtensions(),
     content: value || "",
+    immediatelyRender: false,
     editorProps: {
       attributes: {
         class: "rich-text-editor__content",
@@ -290,6 +296,7 @@ export default function RichTextEditor({
         const file = clipboardFile(event);
         if (file) {
           event.preventDefault();
+          savedRange.current = null;
           void uploadRef.current(file);
           return true;
         }
@@ -321,6 +328,7 @@ export default function RichTextEditor({
         if (!file) return false;
         if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) return false;
         event.preventDefault();
+        savedRange.current = null;
         void uploadRef.current(file);
         return true;
       },
@@ -349,10 +357,11 @@ export default function RichTextEditor({
 
   useEffect(() => {
     if (!editor) return;
+    if (uploading > 0 || pickerOpen) return;
     if (normalizeEditorHtml(value) === normalizeEditorHtml(editor.getHTML())) return;
     editor.commands.setContent(value || "", { emitUpdate: false });
     setHtmlDraft(value);
-  }, [editor, value]);
+  }, [editor, pickerOpen, uploading, value]);
 
   useEffect(() => {
     if (!editor) return;
@@ -380,41 +389,52 @@ export default function RichTextEditor({
     }
   };
 
+  const restoreSelection = (current: Editor) => {
+    const range = savedRange.current;
+    if (!range) {
+      current.chain().focus().run();
+      return current.chain().focus();
+    }
+    return current.chain().focus().setTextSelection(range);
+  };
+
+  const insertUploadedMedia = (current: Editor, file: File, src: string) => {
+    const chain = restoreSelection(current);
+    if (file.type.startsWith("image/")) {
+      chain.setImage({ src, alt: file.name }).run();
+    } else {
+      chain.setVideo({ src }).run();
+    }
+    publishHtml(current.getHTML());
+    savedRange.current = null;
+  };
+
   uploadRef.current = async (file: File) => {
     const current = editorRef.current;
     if (!current) return;
     const tempUrl = URL.createObjectURL(file);
-    const chain = current.chain().focus();
-    if (file.type.startsWith("image/")) {
-      chain.setImage({ src: tempUrl, alt: file.name }).run();
-    } else {
-      chain.setVideo({ src: tempUrl }).run();
-    }
+    setMediaError("");
+    insertUploadedMedia(current, file, tempUrl);
     setUploading((count) => count + 1);
+    let replaced = false;
     try {
       const cdnUrl = await uploadFileToShopify(file);
-      replaceMediaSrc(current, tempUrl, cdnUrl);
+      replaced = replaceMediaSrc(current, tempUrl, cdnUrl);
       publishHtml(current.getHTML());
     } catch (error) {
       try {
         const dataUrl = await readFileAsDataUrl(file);
-        replaceMediaSrc(current, tempUrl, dataUrl);
+        replaced = replaceMediaSrc(current, tempUrl, dataUrl);
         publishHtml(current.getHTML());
       } catch {
         removeMediaSrc(current, tempUrl);
-        const message = error instanceof Error ? error.message : "媒体上传失败";
-        current
-          .chain()
-          .focus()
-          .insertContent({
-            type: "paragraph",
-            content: [{ type: "text", text: message }],
-          })
-          .run();
         publishHtml(current.getHTML());
+        const message =
+          error instanceof Error ? error.message : t("contentManager.editorUploadFailed");
+        setMediaError(message);
       }
     } finally {
-      URL.revokeObjectURL(tempUrl);
+      if (replaced) URL.revokeObjectURL(tempUrl);
       setUploading((count) => Math.max(0, count - 1));
     }
   };
@@ -473,38 +493,61 @@ export default function RichTextEditor({
     append: boolean,
   ) => {
     setPickerLoading(true);
+    setPickerError("");
     try {
       const page = await listShopifyMedia(type, search, cursor);
       setPickerFiles((current) => (append ? [...current, ...page.files] : page.files));
       setPickerHasNext(page.hasNextPage);
       setPickerCursor(page.endCursor);
-    } catch {
+    } catch (error) {
       if (!append) setPickerFiles([]);
       setPickerHasNext(false);
+      setPickerError(
+        error instanceof Error ? error.message : t("contentManager.editorLibraryFailed"),
+      );
     } finally {
       setPickerLoading(false);
     }
   };
 
+  const rememberSelection = () => {
+    const current = editorRef.current;
+    if (!current) return;
+    const { from, to } = current.state.selection;
+    savedRange.current = { from, to };
+  };
+
   const openPicker = (type: "image" | "video") => {
+    rememberSelection();
     setPickerType(type);
     setPickerSearch("");
     setPickerFiles([]);
     setPickerCursor(null);
+    setPickerError("");
     setPickerOpen(true);
     void loadPickerFiles(type, "", null, false);
   };
 
   const selectPickerFile = (file: MediaFile) => {
-    if (!editor || !file.url) return;
+    const current = editorRef.current;
+    if (!current || !file.url) return;
+    const chain = restoreSelection(current);
     if (pickerType === "image") {
-      editor.chain().focus().setImage({ src: file.url, alt: file.alt || file.id }).run();
+      chain.setImage({ src: file.url, alt: file.alt || file.id }).run();
     } else if (isValidYoutubeUrl(file.url)) {
-      editor.chain().focus().setYoutubeVideo({ src: file.url, width: "100%" }).run();
+      chain.setYoutubeVideo({ src: file.url, width: "100%" }).run();
     } else {
-      editor.chain().focus().setVideo({ src: file.url }).run();
+      chain.setVideo({ src: file.url }).run();
     }
+    publishHtml(current.getHTML());
+    savedRange.current = null;
     setPickerOpen(false);
+  };
+
+  const handlePickerUpload = (file: File | undefined) => {
+    if (!file) return;
+    setPickerOpen(false);
+    void uploadRef.current(file);
   };
 
   const openYoutube = () => {
@@ -567,8 +610,9 @@ export default function RichTextEditor({
           {required ? " *" : ""}
         </s-text>
         {uploading > 0 ? (
-          <s-text tone="neutral">{t("contentManager.editorLoading")}</s-text>
+          <s-text tone="neutral">{t("contentManager.editorUploading")}</s-text>
         ) : null}
+        {mediaError ? <s-text tone="critical">{mediaError}</s-text> : null}
       </s-stack>
 
       <div className="rich-text-editor__frame">
@@ -707,16 +751,20 @@ export default function RichTextEditor({
           }
         >
           <s-stack gap="base">
-            <s-drop-zone
-              label={t("contentManager.editorUpload")}
-              accept={pickerType === "image" ? "image/*" : "video/*"}
-              onChange={(event) => {
-                const file = (event.currentTarget as FieldElement).files?.[0];
-                if (!file) return;
-                setPickerOpen(false);
-                void uploadRef.current(file);
-              }}
-            />
+            <label className="rich-text-editor__upload">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept={pickerType === "image" ? "image/*" : "video/*"}
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  handlePickerUpload(file);
+                }}
+              />
+              <span>{t("contentManager.editorUpload")}</span>
+            </label>
+            {pickerError ? <s-text tone="critical">{pickerError}</s-text> : null}
             <s-search-field
               label={t("contentManager.editorSearch")}
               labelAccessibilityVisibility="exclusive"
@@ -733,39 +781,31 @@ export default function RichTextEditor({
                 <s-spinner accessibilityLabel={t("contentManager.editorLoading")} />
                 <s-text tone="neutral">{t("contentManager.editorLoading")}</s-text>
               </s-stack>
-            ) : pickerFiles.length === 0 ? (
+            ) : pickerFiles.length === 0 && !pickerError ? (
               <s-text tone="neutral">
                 {pickerType === "image"
                   ? t("contentManager.editorEmptyImage")
                   : t("contentManager.editorEmptyVideo")}
               </s-text>
-            ) : (
+            ) : pickerFiles.length === 0 ? null : (
               <s-stack gap="base">
-                <s-grid gridTemplateColumns="repeat(4, 1fr)" gap="base">
+                <div className="rich-text-editor__media-grid">
                   {pickerFiles.map((item, index) => (
-                    <s-clickable
+                    <button
                       key={item.id || index}
                       type="button"
-                      padding="small"
-                      borderWidth="base"
-                      borderColor="base"
-                      borderRadius="base"
+                      className="rich-text-editor__media-item"
                       onClick={() => selectPickerFile(item)}
-                      accessibilityLabel={item.alt || item.id || t("contentManager.editorImage")}
+                      aria-label={item.alt || item.id || t("contentManager.editorImage")}
                     >
                       {item.previewUrl ? (
-                        <s-image
-                          src={item.previewUrl}
-                          alt={item.alt || ""}
-                          aspectRatio="1/1"
-                          objectFit="cover"
-                        />
+                        <img src={item.previewUrl} alt={item.alt || ""} />
                       ) : (
-                        <s-text>{t("contentManager.editorVideo")}</s-text>
+                        <span>{t("contentManager.editorVideo")}</span>
                       )}
-                    </s-clickable>
+                    </button>
                   ))}
-                </s-grid>
+                </div>
                 {pickerHasNext ? (
                   <s-button
                     variant="secondary"

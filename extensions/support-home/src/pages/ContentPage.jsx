@@ -11,6 +11,7 @@ import {
   entryIncludesProduct,
   findType,
   loadWorkspace,
+  reorderEntries,
   saveEntry,
   tableColumns,
 } from '../content.js';
@@ -23,7 +24,7 @@ const PLACEHOLDERS = {
   body: '在此编写内容。',
   video_url: 'https://www.youtube.com/watch?v=...',
   thumbnail_url: 'https://example.com/thumbnail.jpg',
-  file_url: 'https://cdn.shopify.com/.../file.pdf',
+  file_url: '上传 PDF 后会自动填入链接',
   version: '1.0',
   release_notes: '本次版本的修复与改进说明。',
   compatible_products: '产品 A, 产品 B',
@@ -38,9 +39,11 @@ const SPECIFIC_PLACEHOLDERS = {
   'troubleshooting.title': '设备无法开机',
   'manual.title': '产品 X 用户手册',
   'manual.description': '手册简要说明。',
-  'manual.file_url': 'https://cdn.shopify.com/.../manual.pdf',
+  'manual.file_url': '请填写 PDF 链接',
   'firmware.title': '型号 X 固件',
-  'firmware.file_url': 'https://cdn.shopify.com/.../firmware.bin',
+  'firmware.file_url': '请填写 SOP PDF 链接',
+  'firmware.video_url': 'https://www.youtube.com/watch?v=...',
+  'video_tutorial.video_url': 'https://www.youtube.com/watch?v=...',
   'category.name': '安装配置',
   'category.description': '关于初始安装和配置的文章。',
 };
@@ -59,6 +62,8 @@ export default function ContentPage({type}) {
   const [values, setValues] = useState(config ? emptyValues(config) : {});
   const [saving, setSaving] = useState(false);
   const [openToken, setOpenToken] = useState(0);
+  const [orderedEntries, setOrderedEntries] = useState([]);
+  const dragIndex = useRef(null);
 
   useEffect(() => {
     if (config && !isCategory && !productHandle) route('/');
@@ -112,6 +117,10 @@ export default function ContentPage({type}) {
   const visibleEntries = product
     ? sourceEntries.filter((entry) => entryIncludesProduct(entry.fields.product_model ?? '', product))
     : sourceEntries;
+
+  useEffect(() => {
+    setOrderedEntries(visibleEntries);
+  }, [workspace, productHandle, type]);
   const categoryNames = (workspace?.categories ?? [])
     .filter((entry) => entry.fields.published === 'true')
     .map((entry) => entry.fields.name)
@@ -134,6 +143,10 @@ export default function ContentPage({type}) {
     const next = emptyValues(config);
     if (productHandle && config.fields.some((field) => field.key === 'product_model')) {
       next.product_model = productHandle;
+    }
+    if (config.fields.some((field) => field.key === 'sort_order')) {
+      const maxOrder = Math.max(-1, ...sourceEntries.map((entry) => Number(entry.fields.sort_order || 0)));
+      next.sort_order = String(maxOrder + 1);
     }
     setMode('create');
     setEditingId(null);
@@ -241,45 +254,87 @@ export default function ContentPage({type}) {
               {product ? `这个产品还没有${config.singular}。` : '暂无内容，请在上方创建第一条。'}
             </s-text>
           ) : null}
-          {workspace && visibleEntries.length > 0 ? (
-            <s-table>
-              <s-table-header-row>
-                {columns.map((column, index) => (
-                  <s-table-header
-                    key={column.key}
-                    listSlot={index === 0 ? 'primary' : column.key === 'published' ? 'secondary' : 'labeled'}
+          {workspace && orderedEntries.length > 0 ? (
+            <s-stack gap="small">
+              <s-text tone="neutral">拖动列表中的条目即可调整显示顺序。</s-text>
+              <s-stack gap="small">
+                {orderedEntries.map((entry, index) => (
+                  <s-box
+                    key={entry.id}
+                    padding="base"
+                    borderWidth="base"
+                    borderColor="base"
+                    borderRadius="base"
+                    draggable
+                    onDragStart={() => {
+                      dragIndex.current = index;
+                    }}
+                    onDragOver={(event) => event.preventDefault()}
+                    onDrop={async () => {
+                      const from = dragIndex.current;
+                      dragIndex.current = null;
+                      if (from == null || from === index) return;
+                      const next = [...orderedEntries];
+                      const [moved] = next.splice(from, 1);
+                      next.splice(index, 0, moved);
+                      setOrderedEntries(next);
+                      try {
+                        await reorderEntries(next.map((item) => item.id));
+                        shopify.toast?.show('排序已更新。');
+                        await refresh();
+                      } catch (reason) {
+                        const message = reason instanceof Error ? reason.message : '排序保存失败。';
+                        setError(message);
+                        shopify.toast?.show(message, {isError: true});
+                        setOrderedEntries(visibleEntries);
+                      }
+                    }}
                   >
-                    {column.label}
-                  </s-table-header>
-                ))}
-                <s-table-header listSlot="inline">操作</s-table-header>
-              </s-table-header-row>
-              <s-table-body>
-                {visibleEntries.map((entry) => (
-                  <s-table-row key={entry.id}>
-                    {columns.map((column) => (
-                      <s-table-cell key={`${entry.id}-${column.key}`}>
-                        {column.key === 'published' ? (
-                          <s-badge tone={entry.fields.published === 'true' ? 'success' : 'warning'}>
-                            {displayText(column, entry.fields[column.key] ?? '', products)}
-                          </s-badge>
-                        ) : (
-                          displayText(column, entry.fields[column.key] ?? '', products)
-                        )}
-                      </s-table-cell>
-                    ))}
-                    <s-table-cell>
+                    <s-stack direction="inline" gap="base" alignItems="center">
+                      <s-text tone="neutral">⋮⋮</s-text>
+                      <s-stack gap="small">
+                        <s-text type="strong">
+                          {displayText(columns[0], entry.fields[columns[0]?.key] ?? '', products)}
+                        </s-text>
+                        <s-badge tone={entry.fields.published === 'true' ? 'success' : 'warning'}>
+                          {entry.fields.published === 'true' ? '已发布' : '草稿'}
+                        </s-badge>
+                      </s-stack>
                       <s-stack direction="inline" gap="small">
+                        <s-button
+                          disabled={index === 0}
+                          onClick={async () => {
+                            const next = [...orderedEntries];
+                            [next[index - 1], next[index]] = [next[index], next[index - 1]];
+                            setOrderedEntries(next);
+                            await reorderEntries(next.map((item) => item.id));
+                            await refresh();
+                          }}
+                        >
+                          上移
+                        </s-button>
+                        <s-button
+                          disabled={index === orderedEntries.length - 1}
+                          onClick={async () => {
+                            const next = [...orderedEntries];
+                            [next[index + 1], next[index]] = [next[index], next[index + 1]];
+                            setOrderedEntries(next);
+                            await reorderEntries(next.map((item) => item.id));
+                            await refresh();
+                          }}
+                        >
+                          下移
+                        </s-button>
                         <s-button onClick={() => openEdit(entry)}>编辑</s-button>
                         <s-button tone="critical" disabled={saving} onClick={() => remove(entry.id)}>
                           删除
                         </s-button>
                       </s-stack>
-                    </s-table-cell>
-                  </s-table-row>
+                    </s-stack>
+                  </s-box>
                 ))}
-              </s-table-body>
-            </s-table>
+              </s-stack>
+            </s-stack>
           ) : null}
         </s-stack>
       </s-section>
@@ -323,13 +378,18 @@ function editorFields(fields) {
   const category = visible.filter((field) => field.key === 'category');
   const published = visible.filter((field) => field.key === 'published');
   const rest = visible.filter(
-    (field) => field.key !== 'category' && field.key !== 'published',
+    (field) =>
+      field.key !== 'category' &&
+      field.key !== 'published' &&
+      field.key !== 'sort_order',
   );
 
   return [...rest, ...category, ...published];
 }
 
 function Field({config, field, value, categoryNames, onChange}) {
+  const placeholder = SPECIFIC_PLACEHOLDERS[`${config.key}.${field.key}`] ?? PLACEHOLDERS[field.key];
+
   if (config.key === 'faq' && field.key === 'published') {
     return (
       <s-switch
@@ -347,6 +407,21 @@ function Field({config, field, value, categoryNames, onChange}) {
         checked={value === 'true'}
         onChange={(event) => onChange(field.key, event.currentTarget.checked ? 'true' : 'false')}
       ></s-checkbox>
+    );
+  }
+
+  if (field.input === 'file') {
+    return (
+      <s-stack gap="small">
+        <s-text-field
+          label={field.label}
+          value={value}
+          placeholder={placeholder}
+          required={field.required}
+          onInput={(event) => onChange(field.key, event.currentTarget.value ?? '')}
+        ></s-text-field>
+        {value ? <s-link href={value} target="_blank">查看 PDF</s-link> : null}
+      </s-stack>
     );
   }
 
@@ -368,8 +443,6 @@ function Field({config, field, value, categoryNames, onChange}) {
       </s-select>
     );
   }
-
-  const placeholder = SPECIFIC_PLACEHOLDERS[`${config.key}.${field.key}`] ?? PLACEHOLDERS[field.key];
 
   if (field.input === 'richtext' || field.input === 'textarea' || field.input === 'html') {
     return (

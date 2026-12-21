@@ -17,6 +17,7 @@ import {
   deleteMetaobject,
   listMetaobjects,
   updateMetaobject,
+  updateSortOrders,
 } from "../utils/metaobjects.server";
 import { listStoreProducts } from "../utils/products.server";
 
@@ -113,6 +114,12 @@ export async function contentAction(
     if (intent === "delete") {
       await deleteMetaobject(admin, formData, t);
       return { ok: true, message: t("messages.deleted", { name: config.singularName }) };
+    }
+
+    if (intent === "reorder") {
+      const ids = JSON.parse(String(formData.get("ids") ?? "[]")) as string[];
+      await updateSortOrders(admin, ids);
+      return { ok: true, message: t("messages.reordered") };
     }
 
     return { ok: false, message: t("messages.unknownAction") };

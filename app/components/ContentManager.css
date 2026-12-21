@@ -72,3 +72,48 @@
 .content-modal__close:hover {
   background: #f1f1f1;
 }
+
+.content-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  color: #8a8a8a;
+  cursor: grab;
+  letter-spacing: -2px;
+  user-select: none;
+}
+
+.content-sort-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #e3e3e3;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.content-sort-list__header,
+.content-sort-list__row {
+  display: grid;
+  grid-template-columns: 40px minmax(160px, 1.4fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+}
+
+.content-sort-list__header {
+  background: #f7f7f7;
+  color: #616161;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.content-sort-list__row {
+  border-top: 1px solid #ececec;
+  background: #fff;
+  cursor: grab;
+}
+
+.content-sort-list__row:hover {
+  background: #fafafa;
+}

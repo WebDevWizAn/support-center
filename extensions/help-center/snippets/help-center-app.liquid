@@ -231,6 +231,8 @@
       "tabTutorials": {{ 'help_center.tab_tutorials' | t | json }},
       "tabTroubleshooting": {{ 'help_center.tab_troubleshooting' | t | json }},
       "tabDownload": {{ 'help_center.tab_download' | t | json }},
+      "tabManuals": {{ 'help_center.tab_manuals' | t | json }},
+      "tabFirmware": {{ 'help_center.tab_firmware' | t | json }},
       "sectionManual": {{ 'help_center.section_manual' | t | json }},
       "sectionFirmware": {{ 'help_center.section_firmware' | t | json }},
       "subcategoryAll": {{ 'help_center.subcategory_all' | t | json }},
@@ -247,8 +249,9 @@
         {%- if entry.published.value -%}
           {%- unless first_item -%},{%- endunless -%}
           {%- assign first_item = false -%}
-          {%- capture body_html -%}{{ entry.answer | metafield_tag }}{%- endcapture -%}
-          {%- assign answer_text = entry.answer | metafield_text -%}
+          {%- assign answer_source = entry.answer_html.value | default: entry.answer.value -%}
+          {%- capture body_html -%}{{ answer_source }}{%- endcapture -%}
+          {%- assign answer_text = answer_source | strip_html -%}
           {%- capture product_search_text -%}{% render 'help-center-product-search-text', handles: entry.product_model.value %}{%- endcapture -%}
           {
             "type": "faq",
@@ -256,6 +259,7 @@
             "title": {{ entry.question.value | json }},
             "category": {{ entry.category.value | default: '' | json }},
             "productModel": {{ entry.product_model.value | default: '' | json }},
+            "sortOrder": {{ entry.sort_order.value | default: 0 | json }},
             "bodyHtml": {{ body_html | json }},
             "searchText": {{ entry.question.value | append: ' ' | append: answer_text | append: ' ' | append: product_search_text | append: ' ' | append: entry.category.value | append: ' ' | append: entry.product_model.value | json }}
           }
@@ -276,6 +280,7 @@
             "thumbnailUrl": {{ entry.thumbnail_url.value | default: '' | json }},
             "category": {{ entry.category.value | default: '' | json }},
             "productModel": {{ entry.product_model.value | default: '' | json }},
+            "sortOrder": {{ entry.sort_order.value | default: 0 | json }},
             "searchText": {{ entry.title.value | append: ' ' | append: description_text | append: ' ' | append: product_search_text | append: ' ' | append: entry.category.value | append: ' ' | append: entry.product_model.value | json }}
           }
         {%- endif -%}
@@ -293,6 +298,7 @@
             "title": {{ entry.title.value | json }},
             "category": {{ entry.category.value | default: '' | json }},
             "productModel": {{ entry.product_model.value | default: '' | json }},
+            "sortOrder": {{ entry.sort_order.value | default: 0 | json }},
             "bodyHtml": {{ body_html | json }},
             "searchText": {{ entry.title.value | append: ' ' | append: body_text | append: ' ' | append: product_search_text | append: ' ' | append: entry.category.value | append: ' ' | append: entry.product_model.value | json }}
           }
@@ -302,8 +308,9 @@
         {%- if entry.published.value -%}
           {%- unless first_item -%},{%- endunless -%}
           {%- assign first_item = false -%}
-          {%- capture body_html -%}{{ entry.body | metafield_tag }}{%- endcapture -%}
-          {%- assign body_text = entry.body | metafield_text -%}
+          {%- assign troubleshooting_source = entry.body_html.value | default: entry.body.value -%}
+          {%- capture body_html -%}{{ troubleshooting_source }}{%- endcapture -%}
+          {%- assign body_text = troubleshooting_source | strip_html -%}
           {%- capture product_search_text -%}{% render 'help-center-product-search-text', handles: entry.product_model.value %}{%- endcapture -%}
           {
             "type": "troubleshooting",
@@ -311,6 +318,7 @@
             "title": {{ entry.title.value | json }},
             "category": {{ entry.category.value | default: '' | json }},
             "productModel": {{ entry.product_model.value | default: '' | json }},
+            "sortOrder": {{ entry.sort_order.value | default: 0 | json }},
             "bodyHtml": {{ body_html | json }},
             "searchText": {{ entry.title.value | append: ' ' | append: body_text | append: ' ' | append: product_search_text | append: ' ' | append: entry.category.value | append: ' ' | append: entry.product_model.value | json }}
           }
@@ -331,6 +339,7 @@
             "version": {{ entry.version.value | default: '' | json }},
             "category": {{ entry.category.value | default: '' | json }},
             "productModel": {{ entry.product_model.value | default: '' | json }},
+            "sortOrder": {{ entry.sort_order.value | default: 0 | json }},
             "searchText": {{ entry.title.value | append: ' ' | append: description_text | append: ' ' | append: entry.version.value | append: ' ' | append: product_search_text | append: ' ' | append: entry.category.value | append: ' ' | append: entry.product_model.value | json }}
           }
         {%- endif -%}
@@ -349,8 +358,11 @@
             "title": {{ entry.title.value | json }},
             "version": {{ entry.version.value | default: '' | json }},
             "fileUrl": {{ entry.file_url.value | default: '' | json }},
+            "videoUrl": {{ entry.video_url.value | default: '' | json }},
             "compatibleProducts": {{ entry.compatible_products.value | default: '' | json }},
+            "category": {{ entry.category.value | default: '' | json }},
             "productModel": {{ entry.product_model.value | default: '' | json }},
+            "sortOrder": {{ entry.sort_order.value | default: 0 | json }},
             "bodyHtml": {{ body_html | json }},
             "searchText": {{ entry.title.value | append: ' ' | append: entry.version.value | append: ' ' | append: release_text | append: ' ' | append: compatible_text | append: ' ' | append: product_search_text | append: ' ' | append: entry.product_model.value | json }}
           }
