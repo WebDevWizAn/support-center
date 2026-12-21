@@ -1,7 +1,7 @@
 # Learn more about configuring your app at https://shopify.dev/docs/apps/tools/cli/configuration
 
 client_id = "a8b4ad969877c7cb999e6a9195dfc5c4"
-application_url = "https://localhost:3458"
+application_url = "https://lymow-support-center.ou-chaohui.workers.dev"
 embedded = true
 name = "lymow support center"
 
@@ -296,7 +296,7 @@ allowed_sources = [
 ]
 
 [auth]
-redirect_urls = [ "https://localhost:3458/api/auth" ]
+redirect_urls = [ "https://lymow-support-center.ou-chaohui.workers.dev/api/auth" ]
 
 [build]
 automatically_update_urls_on_dev = true
