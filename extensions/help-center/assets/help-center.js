@@ -294,6 +294,7 @@
       this.searchPanel = root.querySelector("[data-help-search-panel]");
       this.heroSearch = root.querySelector("[data-help-search-hero]");
       this.detailSearch = root.querySelector("[data-help-search-detail]");
+      this.productTabs = root.querySelector("[data-help-product-tabs]");
       this.productFeature = root.querySelector("[data-help-product-feature]");
       this.productsEmpty = root.querySelector("[data-help-products-empty]");
       this.productHero = root.querySelector("[data-help-product-hero]");
@@ -536,10 +537,8 @@
       const products = this.supportProducts;
 
       if (products.length === 0) {
-        if (this.productFeature) {
-          this.productFeature.innerHTML = "";
-          this.productFeature.classList.remove("help-center__product-grid--single");
-        }
+        if (this.productTabs) this.productTabs.innerHTML = "";
+        if (this.productFeature) this.productFeature.innerHTML = "";
         if (this.productsEmpty) {
           this.productsEmpty.hidden = false;
           const emptyLabel = this.productsEmpty.querySelector("span");
@@ -554,32 +553,46 @@
         this.featuredProduct = products[0].handle;
       }
 
-      if (!this.productFeature) return;
+      if (this.productTabs) {
+        this.productTabs.innerHTML = products
+          .map(
+            (product) => `
+              <button
+                type="button"
+                class="help-center__product-tab${product.handle === this.featuredProduct ? " is-active" : ""}"
+                data-product-tab="${escapeHtml(product.handle)}"
+                role="tab"
+                aria-selected="${product.handle === this.featuredProduct ? "true" : "false"}"
+              >${escapeHtml(product.title)}</button>
+            `,
+          )
+          .join("");
 
-      this.productFeature.classList.toggle(
-        "help-center__product-grid--single",
-        products.length === 1,
-      );
-      this.productFeature.innerHTML = products
-        .map((product) => {
-          const imageMarkup = product.imageUrl
-            ? `<img src="${escapeHtml(product.imageUrl)}" alt="${escapeHtml(product.title)}" loading="lazy">`
-            : `<div class="help-center__product-placeholder">${PLACEHOLDER_ICON}</div>`;
-
-          return `
-            <button type="button" class="help-center__product-card" data-product="${escapeHtml(product.handle)}">
-              <span class="help-center__product-card-media">${imageMarkup}</span>
-              <span class="help-center__product-card-title">${escapeHtml(product.title)}</span>
-            </button>
-          `;
-        })
-        .join("");
-
-      this.productFeature.querySelectorAll("[data-product]").forEach((button) => {
-        button.addEventListener("click", () => {
-          this.openProduct(button.dataset.product || "");
+        this.productTabs.querySelectorAll("[data-product-tab]").forEach((button) => {
+          button.addEventListener("click", () => {
+            this.featuredProduct = button.dataset.productTab || "";
+            this.renderProductSupport();
+          });
         });
-      });
+      }
+
+      const featured = this.productMap[this.featuredProduct];
+      if (this.productFeature && featured) {
+        const imageMarkup = featured.imageUrl
+          ? `<img src="${escapeHtml(featured.imageUrl)}" alt="${escapeHtml(featured.title)}" loading="lazy">`
+          : `<div class="help-center__product-placeholder">${PLACEHOLDER_ICON}</div>`;
+
+        this.productFeature.innerHTML = `
+          <button type="button" class="help-center__product-card" data-product="${escapeHtml(featured.handle)}">
+            <span class="help-center__product-card-media">${imageMarkup}</span>
+            <span class="help-center__product-card-title">${escapeHtml(featured.title)}</span>
+          </button>
+        `;
+
+        this.productFeature.querySelector("[data-product]")?.addEventListener("click", () => {
+          this.openProduct(featured.handle);
+        });
+      }
     }
 
     openProduct(handle) {
