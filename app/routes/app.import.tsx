@@ -10,6 +10,7 @@ import { authenticate } from "../shopify.server";
 import { getSessionLocale } from "../i18n/index.server";
 import { createTranslator } from "../i18n/translator";
 import { useI18n } from "../i18n/use-i18n";
+import ProductMappingField from "../components/ProductMappingField";
 import { listStoreProducts } from "../utils/products.server";
 import { loadZendeskHelpCenter } from "../utils/zendesk.server";
 import {
@@ -270,28 +271,18 @@ export default function ZendeskImportPage() {
               <s-stack gap="base">
                 <s-paragraph>{t("zendeskImport.mappingBody")}</s-paragraph>
                 {preview.products.map((productName) => (
-                  <s-select
+                  <ProductMappingField
                     key={productName}
-                    label={t("zendeskImport.mappingLabel", { name: productName })}
+                    productName={productName}
+                    products={products}
                     value={mapping[productName] ?? ""}
-                    placeholder={t("zendeskImport.mappingPlaceholder")}
-                    onChange={(event) => {
-                      const nextHandle = readFieldValue(
-                        event.currentTarget as FieldElement,
-                      );
+                    onChange={(nextHandle) => {
                       setProductMap((current) => ({
                         ...current,
                         [productName]: nextHandle,
                       }));
                     }}
-                  >
-                    <s-option value="">{t("zendeskImport.mappingPlaceholder")}</s-option>
-                    {products.map((product) => (
-                      <s-option key={product.handle} value={product.handle}>
-                        {product.title}
-                      </s-option>
-                    ))}
-                  </s-select>
+                  />
                 ))}
               </s-stack>
             ) : null}

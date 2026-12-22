@@ -308,9 +308,14 @@ export const en: MessageTree = {
     countTutorials: "Operation & Features: {{count}}",
     countSkipped: "Skipped: {{count}}",
     mappingBody:
-      "Map each Zendesk product to a store product so imported entries appear under that product.",
+      "Map each Zendesk product to a store product so imported entries appear under that product. Search by product name or ID.",
     mappingLabel: "Store product for {{name}}",
+    mappingSearchLabel: "Search store product for {{name}}",
+    mappingSearchPlaceholder: "Enter a product name or ID",
     mappingPlaceholder: "Select a store product",
+    mappingOption: "{{title}} (ID {{id}})",
+    mappingSelected: "Selected: {{title}} (ID {{id}})",
+    mappingNoMatches: "No matching store products.",
     import: "Start import",
     resultHeading: "Import result",
     resultSummary:

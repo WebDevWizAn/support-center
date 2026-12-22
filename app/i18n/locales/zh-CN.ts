@@ -303,9 +303,15 @@ export const zhCN: MessageTree = {
     countManuals: "User manual：{{count}}",
     countTutorials: "Operation & Features：{{count}}",
     countSkipped: "跳过：{{count}}",
-    mappingBody: "将 Zendesk 分类中的产品对应到店铺商品，导入后内容会出现在对应产品下。",
+    mappingBody:
+      "将 Zendesk 分类中的产品对应到店铺商品，导入后内容会出现在对应产品下。可输入商品名称或 ID 搜索。",
     mappingLabel: "{{name}} 对应商品",
+    mappingSearchLabel: "搜索 {{name}} 对应商品",
+    mappingSearchPlaceholder: "输入商品名称或 ID",
     mappingPlaceholder: "选择店铺商品",
+    mappingOption: "{{title}}（ID {{id}}）",
+    mappingSelected: "已选择：{{title}}（ID {{id}}）",
+    mappingNoMatches: "没有匹配的店铺商品。",
     import: "开始导入",
     resultHeading: "导入结果",
     resultSummary:

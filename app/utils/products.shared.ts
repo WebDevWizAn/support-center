@@ -13,6 +13,40 @@ export interface ProductCardData {
   contentCount: number;
 }
 
+export function getProductNumericId(id: string): string {
+  const match = String(id).match(/(\d+)(?:\?.*)?$/);
+  return match?.[1] ?? id;
+}
+
+export function productMatchesSearch(
+  product: Pick<StoreProduct, "id" | "title" | "handle">,
+  query: string,
+): boolean {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return true;
+
+  const numericId = getProductNumericId(product.id).toLowerCase();
+  return (
+    product.title.toLowerCase().includes(needle) ||
+    product.handle.toLowerCase().includes(needle) ||
+    product.id.toLowerCase().includes(needle) ||
+    numericId.includes(needle)
+  );
+}
+
+export function findProductByExactId(
+  products: StoreProduct[],
+  query: string,
+): StoreProduct | undefined {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return undefined;
+
+  return products.find((product) => {
+    const numericId = getProductNumericId(product.id).toLowerCase();
+    return product.id.toLowerCase() === needle || numericId === needle;
+  });
+}
+
 export function parseProductHandles(value: string): string[] {
   return value
     .split(/[,，;；\n]/)
