@@ -692,28 +692,27 @@ function getTableColumns(config: ContentTypeConfig): FieldConfig[] {
   return columns;
 }
 
-function listGridTemplate(columns: FieldConfig[]): string {
-  const hasBody = columns.some((col) => BODY_COLUMN_KEYS.has(col.key));
-  const tracks = ["28px"];
+function listGridTemplate(columns: FieldConfig[], listField: string): string {
+  const tracks = ["max-content"];
 
   columns.forEach((col) => {
     if (col.key === "published") {
       tracks.push("72px");
       return;
     }
-    if (BODY_COLUMN_KEYS.has(col.key)) {
-      tracks.push("minmax(0, 1fr)");
+    if (col.key === listField) {
+      tracks.push("minmax(10em, max-content)");
       return;
     }
-    if (isListLinkColumn(col)) {
-      tracks.push("minmax(0, 0.9fr)");
+    if (BODY_COLUMN_KEYS.has(col.key) || isListLinkColumn(col) || col.key === "description") {
+      tracks.push("minmax(140px, 1fr)");
       return;
     }
     if (col.key === "category") {
       tracks.push("minmax(88px, 140px)");
       return;
     }
-    tracks.push(hasBody ? "minmax(120px, 22%)" : "minmax(0, 1fr)");
+    tracks.push("minmax(120px, max-content)");
   });
 
   tracks.push("minmax(132px, max-content)");
@@ -1013,11 +1012,11 @@ export default function ContentManager({
               <div
                 className="content-sort-list"
                 style={{
-                  gridTemplateColumns: listGridTemplate(tableColumns),
+                  gridTemplateColumns: listGridTemplate(tableColumns, config.listField),
                 }}
               >
                 <div className="content-sort-list__header">
-                  <span className="content-sort-list__cell">{t("contentManager.reorder")}</span>
+                  <span className="content-sort-list__cell content-sort-list__cell--sort">{t("contentManager.reorder")}</span>
                   {tableColumns.map((col) => (
                     <span
                       key={col.key}

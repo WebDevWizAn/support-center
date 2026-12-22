@@ -83,6 +83,12 @@
   cursor: grab;
   letter-spacing: -2px;
   user-select: none;
+  white-space: nowrap;
+}
+
+.content-sort-list__cell--sort {
+  overflow: visible;
+  white-space: nowrap;
 }
 
 .content-sort-list {
@@ -147,6 +153,10 @@
   text-align: left;
 }
 
+.content-sort-list__cell--title {
+  max-width: 480px;
+}
+
 .content-sort-list__cell--fill {
   width: 100%;
   min-width: 0;
@@ -190,7 +200,7 @@
 }
 
 .content-sort-list__cell--title .content-sort-list__text {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   width: auto;
   min-width: 0;
   max-width: 100%;
@@ -272,6 +282,10 @@
 .content-sort-list__header .content-sort-list__cell--category {
   display: flex;
   justify-content: center;
+  text-align: center;
+}
+
+.content-sort-list__header .content-sort-list__cell--sort {
   text-align: center;
 }
 
