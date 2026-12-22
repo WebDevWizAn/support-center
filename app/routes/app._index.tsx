@@ -1,5 +1,5 @@
 import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { useLoaderData } from "react-router";
+import { useLoaderData, useNavigate } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
 import { getSessionLocale } from "../i18n/index.server";
@@ -34,9 +34,19 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 export default function Dashboard() {
   const { counts, totalEntries, productCards } = useLoaderData<typeof loader>();
   const { t } = useI18n();
+  const navigate = useNavigate();
 
   return (
     <s-page heading={t("dashboard.title")} inlineSize="large">
+      <s-section heading={t("zendeskImport.title")}>
+        <s-stack gap="base">
+          <s-paragraph>{t("zendeskImport.dashboardBody")}</s-paragraph>
+          <s-button variant="primary" onClick={() => navigate("/app/import")}>
+            {t("zendeskImport.open")}
+          </s-button>
+        </s-stack>
+      </s-section>
+
       <s-section heading={t("dashboard.overviewHeading")}>
         <s-stack gap="base">
           <s-paragraph>{t("dashboard.welcomeBody")}</s-paragraph>

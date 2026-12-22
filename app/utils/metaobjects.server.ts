@@ -124,32 +124,48 @@ export async function listMetaobjects(
   admin: AdminApiContext,
   config: ContentTypeConfig,
 ): Promise<MetaobjectEntry[]> {
-  const response = await admin.graphql(
-    `#graphql
-      query SupportCenterListMetaobjects($type: String!) {
-        metaobjects(type: $type, first: 100, reverse: true) {
-          nodes {
-            id
-            handle
-            updatedAt
-            fields {
-              key
-              value
-              jsonValue
+  const nodes: GraphqlMetaobjectNode[] = [];
+  let cursor: string | null = null;
+
+  for (let page = 0; page < 20; page += 1) {
+    const response = await admin.graphql(
+      `#graphql
+        query SupportCenterListMetaobjects($type: String!, $cursor: String) {
+          metaobjects(type: $type, first: 100, after: $cursor) {
+            pageInfo {
+              hasNextPage
+              endCursor
+            }
+            nodes {
+              id
+              handle
+              updatedAt
+              fields {
+                key
+                value
+                jsonValue
+              }
             }
           }
-        }
-      }`,
-    {
-      variables: {
-        type: config.metaobjectType,
+        }`,
+      {
+        variables: {
+          type: config.metaobjectType,
+          cursor,
+        },
       },
-    },
-  );
+    );
 
-  const json = await response.json();
-  const nodes = (json.data?.metaobjects?.nodes ??
-    []) as GraphqlMetaobjectNode[];
+    const json = await response.json();
+    const connection = json.data?.metaobjects;
+    nodes.push(...((connection?.nodes ?? []) as GraphqlMetaobjectNode[]));
+
+    if (!connection?.pageInfo?.hasNextPage || !connection.pageInfo.endCursor) {
+      break;
+    }
+
+    cursor = connection.pageInfo.endCursor as string;
+  }
 
   return nodes
     .map(normalizeMetaobject)
@@ -163,6 +179,129 @@ export async function listMetaobjects(
 
       return a.handle.localeCompare(b.handle);
     });
+}
+
+export async function findMetaobjectByHandle(
+  admin: AdminApiContext,
+  type: string,
+  handle: string,
+): Promise<MetaobjectEntry | null> {
+  const response = await admin.graphql(
+    `#graphql
+      query SupportCenterMetaobjectByHandle($handle: MetaobjectHandleInput!) {
+        metaobjectByHandle(handle: $handle) {
+          id
+          handle
+          updatedAt
+          fields {
+            key
+            value
+            jsonValue
+          }
+        }
+      }`,
+    {
+      variables: {
+        handle: { type, handle },
+      },
+    },
+  );
+
+  const json = await response.json();
+  const node = json.data?.metaobjectByHandle as GraphqlMetaobjectNode | null;
+  return node ? normalizeMetaobject(node) : null;
+}
+
+export async function upsertMetaobjectFields(
+  admin: AdminApiContext,
+  type: string,
+  handle: string,
+  fields: Array<{ key: string; value: string }>,
+): Promise<{ entry: MetaobjectEntry; created: boolean }> {
+  const existing = await findMetaobjectByHandle(admin, type, handle);
+
+  if (existing) {
+    const response = await admin.graphql(
+      `#graphql
+        mutation SupportCenterUpdateMetaobject($id: ID!, $metaobject: MetaobjectUpdateInput!) {
+          metaobjectUpdate(id: $id, metaobject: $metaobject) {
+            metaobject {
+              id
+              handle
+              updatedAt
+              fields {
+                key
+                value
+                jsonValue
+              }
+            }
+            userErrors {
+              field
+              message
+            }
+          }
+        }`,
+      {
+        variables: {
+          id: existing.id,
+          metaobject: { fields },
+        },
+      },
+    );
+
+    const json = await response.json();
+    const userErrors = json.data?.metaobjectUpdate?.userErrors ?? [];
+    if (userErrors.length > 0) {
+      throw new Error(userErrors.map((error: { message: string }) => error.message).join(", "));
+    }
+
+    const node = json.data?.metaobjectUpdate?.metaobject as GraphqlMetaobjectNode;
+    return { entry: normalizeMetaobject(node), created: false };
+  }
+
+  const response = await admin.graphql(
+    `#graphql
+      mutation SupportCenterCreateMetaobject($metaobject: MetaobjectCreateInput!) {
+        metaobjectCreate(metaobject: $metaobject) {
+          metaobject {
+            id
+            handle
+            updatedAt
+            fields {
+              key
+              value
+              jsonValue
+            }
+          }
+          userErrors {
+            field
+            message
+          }
+        }
+      }`,
+    {
+      variables: {
+        metaobject: {
+          type,
+          handle,
+          fields,
+        },
+      },
+    },
+  );
+
+  const json = await response.json();
+  const userErrors = json.data?.metaobjectCreate?.userErrors ?? [];
+  if (userErrors.length > 0) {
+    const raced = await findMetaobjectByHandle(admin, type, handle);
+    if (raced) {
+      return upsertMetaobjectFields(admin, type, handle, fields);
+    }
+    throw new Error(userErrors.map((error: { message: string }) => error.message).join(", "));
+  }
+
+  const node = json.data?.metaobjectCreate?.metaobject as GraphqlMetaobjectNode;
+  return { entry: normalizeMetaobject(node), created: true };
 }
 
 export async function createMetaobject(

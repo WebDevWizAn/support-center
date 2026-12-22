@@ -12,6 +12,7 @@ export const en: MessageTree = {
     troubleshooting: "Troubleshooting",
     manuals: "User manual",
     firmware: "Maintenance",
+    import: "Zendesk import",
   },
   dashboard: {
     title: "Help Center",
@@ -281,5 +282,49 @@ export const en: MessageTree = {
     saveLanguage: "Save language",
     saving: "Saving...",
     current: "Current",
+  },
+  zendeskImport: {
+    title: "Import from Zendesk",
+    open: "Open import",
+    dashboardBody:
+      "Read Help Center articles with the Zendesk API and write them into this store's support content.",
+    connectionHeading: "Connect Zendesk",
+    connectionBody:
+      "Enter the Help Center URL, preview categories and articles, then map Zendesk products to store products. Public articles can be read without an access token.",
+    urlLabel: "Help Center URL",
+    localeLabel: "Locale",
+    localeDetails: "Use a lowercase locale code, such as en-us.",
+    tokenLabel: "Access token (optional)",
+    tokenDetails: "Enter a Zendesk API access token to read drafts or restricted articles.",
+    tokenDetailsEnv: "Leave blank to use the ZENDESK_ACCESS_TOKEN already configured on the server.",
+    preview: "Preview knowledge base",
+    previewHeading: "Preview",
+    previewSummary:
+      "{{origin}} · {{locale}} · {{categories}} categories · {{sections}} sections · {{articles}} articles",
+    countFaq: "FAQs: {{count}}",
+    countVideos: "Getting Started videos: {{count}}",
+    countTroubleshooting: "Troubleshooting: {{count}}",
+    countManuals: "User manuals: {{count}}",
+    countTutorials: "Operation & Features: {{count}}",
+    countSkipped: "Skipped: {{count}}",
+    mappingBody:
+      "Map each Zendesk product to a store product so imported entries appear under that product.",
+    mappingLabel: "Store product for {{name}}",
+    mappingPlaceholder: "Select a store product",
+    import: "Start import",
+    resultHeading: "Import result",
+    resultSummary:
+      "Created {{created}}, updated {{updated}}, skipped {{skipped}}, failed {{failed}}, new tags {{categories}}.",
+    errorHeading: "Import failed",
+    errors: {
+      missingUrl: "Enter a Help Center URL.",
+      httpsRequired: "The Help Center URL must use HTTPS.",
+      invalidHost: "The Help Center URL is invalid.",
+      authRequired: "Zendesk requires an access token to read these articles.",
+      notFound: "That Help Center could not be found. Check the URL and locale.",
+      rateLimited: "Zendesk rate-limited the request. Try again shortly.",
+      unmappedProducts: "Map these Zendesk products to store products first: {{products}}",
+      generic: "The Zendesk import could not be completed. Check the URL and try again.",
+    },
   },
 };

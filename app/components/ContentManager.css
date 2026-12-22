@@ -87,14 +87,12 @@
 
 .content-sort-list {
   display: grid;
-  grid-template-columns: repeat(6, max-content);
-  column-gap: 24px;
+  column-gap: 16px;
   width: 100%;
   max-width: 100%;
   border: 1px solid #e3e3e3;
   border-radius: 12px;
-  overflow-x: auto;
-  overflow-y: hidden;
+  overflow: hidden;
 }
 
 .content-sort-list__header,
@@ -104,15 +102,15 @@
   grid-column: 1 / -1;
   align-items: center;
   width: 100%;
-  min-width: max-content;
+  min-width: 0;
+  max-width: 100%;
   padding: 10px 12px;
 }
 
 .content-sort-list__cell {
-  width: max-content;
-  min-width: max-content;
-  max-width: none;
-  overflow: visible;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   white-space: nowrap;
   text-align: center;
 }
@@ -126,9 +124,9 @@
   justify-content: center;
   justify-self: stretch;
   width: 100%;
-  min-width: max-content;
-  max-width: none;
-  overflow: visible;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   text-align: center;
 }
 
@@ -142,23 +140,25 @@
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  width: max-content;
-  min-width: max-content;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   text-align: left;
 }
 
 .content-sort-list__cell--fill {
   width: 100%;
-  min-width: max-content;
-  max-width: none;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .content-sort-list__cell--fill .content-sort-list__text,
 .content-sort-list__cell--fill s-link,
 .content-sort-list__cell--fill s-link .content-sort-list__text {
   width: 100%;
-  min-width: max-content;
-  max-width: none;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .content-sort-list__cell--link s-link,
@@ -166,9 +166,9 @@
 .content-sort-list__cell--fill.content-sort-list__cell--link s-link,
 .content-sort-list__cell--fill.content-sort-list__cell--link .content-sort-list__text,
 .content-sort-list__cell--fill.content-sort-list__cell--link s-link .content-sort-list__text {
-  width: max-content;
-  min-width: max-content;
-  max-width: none;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   margin-inline: auto;
   text-align: center;
 }
@@ -178,8 +178,10 @@
   flex-wrap: nowrap;
   align-items: center;
   gap: 8px;
-  width: max-content;
-  min-width: max-content;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .content-sort-list__cell--title s-thumbnail,
@@ -188,12 +190,17 @@
 }
 
 .content-sort-list__cell--title .content-sort-list__text {
-  flex: 0 0 auto;
+  flex: 1 1 auto;
   width: auto;
-  min-width: max-content;
-  max-width: none;
-  overflow: visible;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   text-align: left;
+}
+
+.content-sort-list__cell--published {
+  overflow: visible;
 }
 
 .content-sort-list__cell--published s-badge {
@@ -213,27 +220,26 @@
 
 .content-sort-list__text {
   display: block;
-  flex: 0 0 auto;
-  width: auto;
-  min-width: max-content;
-  max-width: none;
-  overflow: visible;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .content-sort-list__cell s-stack {
   display: flex;
-  min-width: max-content;
-  max-width: none;
-  overflow: visible;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .content-sort-list__cell s-link {
   display: block;
-  width: max-content;
-  min-width: max-content;
-  max-width: none;
-  overflow: visible;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   text-align: center;
 }
 
@@ -244,7 +250,8 @@
 .content-sort-list__cell--link,
 .content-sort-list__cell--link s-link,
 .content-sort-list__cell--link .content-sort-list__text {
-  overflow: visible;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

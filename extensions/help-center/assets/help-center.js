@@ -6,7 +6,14 @@
     </svg>
   `;
 
-  const CATEGORY_ICONS = window.HelpCenterCategoryIcons || {};
+  const TYPE_SEARCH_ALIASES = {
+    faq: "faqs faq",
+    video: "getting started videos tutorials",
+    tutorial: "operation features tutorials",
+    troubleshooting: "troubleshooting",
+    manual: "product manuals user manual driver download",
+    firmware: "maintenance firmware update sop driver download",
+  };
 
   function parseModels(...values) {
     const models = new Set();
@@ -59,6 +66,21 @@
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+  function decodeHtmlEntities(value) {
+    if (typeof value !== "string" || value.indexOf("&") === -1) return value;
+    const textarea = document.createElement("textarea");
+    textarea.innerHTML = value;
+    return textarea.value;
+  }
+
+  function decodeI18n(dict) {
+    const decoded = {};
+    Object.keys(dict || {}).forEach((key) => {
+      decoded[key] = decodeHtmlEntities(dict[key]);
+    });
+    return decoded;
   }
 
   function renderStoredText(value) {
@@ -200,6 +222,30 @@
     return wrap.innerHTML;
   }
 
+  const THEME_VARS = [
+    "--hc-bg",
+    "--hc-text",
+    "--hc-muted",
+    "--hc-accent",
+    "--hc-accent-text",
+    "--hc-card-bg",
+    "--hc-border",
+    "--hc-input-bg",
+    "--hc-hero-bg",
+    "--hc-search-btn",
+    "--hc-jump-bg",
+  ];
+
+  function applyThemeVars(from, to) {
+    if (!from || !to) return;
+    const styles = getComputedStyle(from);
+    for (const name of THEME_VARS) {
+      to.style.setProperty(name, styles.getPropertyValue(name).trim());
+    }
+    to.style.color = styles.color;
+    to.style.fontFamily = styles.fontFamily;
+  }
+
   const PLACEHOLDER_ICON = `
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
       <rect x="3" y="3" width="18" height="18" rx="2"></rect>
@@ -213,10 +259,11 @@
       this.root = root;
       this.view = "home";
       this.selectedProduct = "";
+      this.featuredProduct = "";
       this.searchQuery = "";
       this.detailQuery = "";
       this.activeTab = "video";
-      this.activeCategory = "all";
+      this.collapsedGroups = new Set();
 
       this.homeView = root.querySelector("[data-help-view-home]");
       this.detailView = root.querySelector("[data-help-view-detail]");
@@ -224,22 +271,18 @@
       this.searchPanel = root.querySelector("[data-help-search-panel]");
       this.heroSearch = root.querySelector("[data-help-search-hero]");
       this.detailSearch = root.querySelector("[data-help-search-detail]");
-      this.productGrid = root.querySelector("[data-help-product-grid]");
+      this.productTabs = root.querySelector("[data-help-product-tabs]");
+      this.productFeature = root.querySelector("[data-help-product-feature]");
       this.productsEmpty = root.querySelector("[data-help-products-empty]");
-      this.breadcrumbProduct = root.querySelector(
-        "[data-help-breadcrumb-product]",
-      );
+      this.productHero = root.querySelector("[data-help-product-hero]");
       this.categoryNav = root.querySelector("[data-help-category-nav]");
-      this.subcategoryNav = root.querySelector("[data-help-subcategory-nav]");
-      this.anchors = root.querySelector("[data-help-anchors]");
-      this.sectionTitle = root.querySelector("[data-help-section-title]");
-      this.detailTitle = root.querySelector("[data-help-detail-title]");
       this.results = root.querySelector("[data-help-results]");
       this.searchResults = root.querySelector("[data-help-search-results]");
+      this.searchProducts = root.querySelector("[data-help-search-products]");
       this.summary = root.querySelector("[data-help-summary]");
+      this.detailTitle = root.querySelector("[data-help-detail-title]");
       this.videoModal = root.querySelector("[data-help-video-modal]");
       this.videoEmbed = root.querySelector("[data-help-video-embed]");
-      // 记录弹窗的原始父节点，用于关闭后恢复位置
       this.videoModalParent = this.videoModal ? this.videoModal.parentNode : null;
       this.tutorialModal = root.querySelector("[data-help-tutorial-modal]");
       this.tutorialBody = root.querySelector("[data-help-tutorial-body]");
@@ -258,14 +301,14 @@
       };
 
       this.searchPlaceholder =
-        root.dataset.searchPlaceholder || "搜索支持内容";
-      this.emptyText = root.dataset.emptyText || "未找到匹配的内容。";
+        root.dataset.searchPlaceholder || "Search";
+      this.emptyText = root.dataset.emptyText || "No matching content found.";
       this.noProductsText =
-        root.dataset.noProductsText || "未找到支持产品。";
+        root.dataset.noProductsText || "No support products found.";
 
       const i18nNode = root.querySelector("[data-help-center-i18n]");
       this.i18n = i18nNode
-        ? JSON.parse(i18nNode.textContent || "{}")
+        ? decodeI18n(JSON.parse(i18nNode.textContent || "{}"))
         : {};
 
       const productsNode = root.querySelector("[data-help-center-products]");
@@ -281,8 +324,10 @@
       const dataNode = root.querySelector("[data-help-center-entries]");
       this.items = dataNode ? JSON.parse(dataNode.textContent || "[]") : [];
 
-      for (const item of this.items) {
+      this.items.forEach((item, index) => {
+        item.id = String(index);
         if (item.bodyHtml) item.bodyHtml = renderStoredText(item.bodyHtml);
+        if (item.description) item.descriptionHtml = renderStoredText(item.description);
         item.productModels = parseModels(
           item.productModel,
           item.compatibleProducts,
@@ -290,9 +335,9 @@
         item.categories = parseCategoryTags(item.category);
         item.category = item.categories.join(", ");
         item.searchText = normalize(
-          `${item.searchText || ""} ${item.category}`,
+          `${item.searchText || ""} ${item.category} ${item.typeLabel || ""} ${TYPE_SEARCH_ALIASES[item.type] || ""}`,
         );
-      }
+      });
 
       this.items.sort(
         (left, right) => Number(left.sortOrder || 0) - Number(right.sortOrder || 0),
@@ -300,8 +345,9 @@
 
       this.tabDefinitions = this.buildTabDefinitions();
       this.supportProducts = this.buildSupportProducts();
+      this.featuredProduct = this.supportProducts[0]?.handle || "";
       this.readUrlState();
-      this.renderProductGrid();
+      this.renderProductSupport();
       this.bindEvents();
       this.applyView();
       this.render();
@@ -315,7 +361,6 @@
           id: "video",
           types: ["video"],
           label: this.i18n.tabVideos || "Getting Started",
-          icon: "video",
         });
       }
 
@@ -324,7 +369,6 @@
           id: "tutorial",
           types: ["tutorial"],
           label: this.i18n.tabTutorials || "Operation & Features",
-          icon: "tutorial",
         });
       }
 
@@ -333,7 +377,6 @@
           id: "troubleshooting",
           types: ["troubleshooting"],
           label: this.i18n.tabTroubleshooting || "Troubleshooting",
-          icon: "troubleshooting",
         });
       }
 
@@ -342,7 +385,6 @@
           id: "maintenance",
           types: ["firmware"],
           label: this.i18n.tabFirmware || "Maintenance",
-          icon: "download",
         });
       }
 
@@ -351,7 +393,6 @@
           id: "faq",
           types: ["faq"],
           label: this.i18n.tabFaq || "FAQs",
-          icon: "faq",
         });
       }
 
@@ -360,7 +401,6 @@
           id: "manual",
           types: ["manual"],
           label: this.i18n.tabManuals || "User manual",
-          icon: "download",
         });
       }
 
@@ -405,17 +445,16 @@
       const product = params.get("product");
       const query = params.get("q");
       const tab = params.get("tab");
-      const category = params.get("category");
 
       if (product && this.productMap[product]) {
         this.view = "product";
         this.selectedProduct = product;
+        this.featuredProduct = product;
         if (tab && this.tabDefinitions.some((entry) => entry.id === tab)) {
           this.activeTab = tab;
         } else {
           this.activeTab = this.tabDefinitions[0]?.id || "video";
         }
-        this.activeCategory = category || "all";
         return;
       }
 
@@ -423,6 +462,7 @@
         this.view = "search";
         this.searchQuery = query;
         if (this.heroSearch) this.heroSearch.value = query;
+        if (this.detailSearch) this.detailSearch.value = query;
       }
     }
 
@@ -436,9 +476,6 @@
       if (this.view === "product" && this.selectedProduct) {
         url.searchParams.set("product", this.selectedProduct);
         url.searchParams.set("tab", this.activeTab);
-        if (this.activeCategory && this.activeCategory !== "all") {
-          url.searchParams.set("category", this.activeCategory);
-        }
       }
 
       if (this.view === "search" && this.searchQuery) {
@@ -448,13 +485,12 @@
       window.history.replaceState({}, "", url);
     }
 
-    renderProductGrid() {
-      if (!this.productGrid) return;
-
+    renderProductSupport() {
       const products = this.supportProducts;
 
       if (products.length === 0) {
-        this.productGrid.innerHTML = "";
+        if (this.productTabs) this.productTabs.innerHTML = "";
+        if (this.productFeature) this.productFeature.innerHTML = "";
         if (this.productsEmpty) {
           this.productsEmpty.hidden = false;
           this.productsEmpty.textContent = this.noProductsText;
@@ -463,29 +499,48 @@
       }
 
       if (this.productsEmpty) this.productsEmpty.hidden = true;
+      if (!products.some((product) => product.handle === this.featuredProduct)) {
+        this.featuredProduct = products[0].handle;
+      }
 
-      this.productGrid.innerHTML = products
-        .map((product) => {
-          const imageMarkup = product.imageUrl
-            ? `<img src="${escapeHtml(product.imageUrl)}" alt="${escapeHtml(product.title)}" loading="lazy" width="600" height="600">`
-            : `<div class="help-center__product-placeholder">${PLACEHOLDER_ICON}</div>`;
+      if (this.productTabs) {
+        this.productTabs.innerHTML = products
+          .map(
+            (product) => `
+              <button
+                type="button"
+                class="help-center__product-tab${product.handle === this.featuredProduct ? " is-active" : ""}"
+                data-product-tab="${escapeHtml(product.handle)}"
+              >${escapeHtml(product.title)}</button>
+            `,
+          )
+          .join("");
 
-          return `
-            <button type="button" class="help-center__product-card" data-product="${escapeHtml(product.handle)}">
-              ${imageMarkup}
-              <h3>${escapeHtml(product.title)}</h3>
-            </button>
-          `;
-        })
-        .join("");
-
-      this.productGrid
-        .querySelectorAll("[data-product]")
-        .forEach((button) => {
+        this.productTabs.querySelectorAll("[data-product-tab]").forEach((button) => {
           button.addEventListener("click", () => {
-            this.openProduct(button.dataset.product || "");
+            this.featuredProduct = button.dataset.productTab || "";
+            this.renderProductSupport();
           });
         });
+      }
+
+      const featured = this.productMap[this.featuredProduct];
+      if (this.productFeature && featured) {
+        const imageMarkup = featured.imageUrl
+          ? `<img src="${escapeHtml(featured.imageUrl)}" alt="${escapeHtml(featured.title)}" loading="lazy">`
+          : `<div class="help-center__product-placeholder">${PLACEHOLDER_ICON}</div>`;
+
+        this.productFeature.innerHTML = `
+          <button type="button" class="help-center__product-card" data-product="${escapeHtml(featured.handle)}">
+            <span class="help-center__product-card-media">${imageMarkup}</span>
+            <span class="help-center__product-card-title">${escapeHtml(featured.title)}</span>
+          </button>
+        `;
+
+        this.productFeature.querySelector("[data-product]")?.addEventListener("click", () => {
+          this.openProduct(featured.handle);
+        });
+      }
     }
 
     openProduct(handle) {
@@ -493,10 +548,10 @@
 
       this.view = "product";
       this.selectedProduct = handle;
+      this.featuredProduct = handle;
       this.searchQuery = "";
       this.detailQuery = "";
-      this.activeCategory = "all";
-
+      this.collapsedGroups = new Set();
       this.activeTab = this.tabDefinitions[0]?.id || "video";
 
       if (this.detailSearch) this.detailSearch.value = "";
@@ -508,7 +563,7 @@
     }
 
     openSearch(query) {
-      const trimmed = query.trim();
+      const trimmed = String(query || "").trim();
       if (!trimmed) return;
 
       this.view = "search";
@@ -516,6 +571,7 @@
       this.selectedProduct = "";
       this.detailQuery = trimmed;
 
+      if (this.heroSearch) this.heroSearch.value = trimmed;
       if (this.detailSearch) this.detailSearch.value = trimmed;
 
       this.updateUrl();
@@ -529,14 +585,15 @@
       this.selectedProduct = "";
       this.searchQuery = "";
       this.detailQuery = "";
-      this.activeCategory = "all";
       this.closeVideoModal();
+      this.closeTutorialModal();
 
       if (this.heroSearch) this.heroSearch.value = "";
       if (this.detailSearch) this.detailSearch.value = "";
 
       this.updateUrl();
       this.applyView();
+      this.renderProductSupport();
       this.homeView?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
@@ -551,22 +608,9 @@
         if (this.productPanel) this.productPanel.hidden = !isProduct;
         if (this.searchPanel) this.searchPanel.hidden = isProduct;
 
-        const productSep = this.root.querySelector(
-          ".help-center__breadcrumb-sep--product",
-        );
-        if (productSep) productSep.hidden = !isProduct;
-        if (this.breadcrumbProduct) {
-          this.breadcrumbProduct.hidden = !isProduct;
-          if (isProduct) {
-            this.breadcrumbProduct.textContent = this.productLabel(
-              this.selectedProduct,
-            );
-          }
-        }
-
         if (this.view === "search" && this.detailTitle) {
           this.detailTitle.textContent = interpolate(
-            this.i18n.searchResultsFor || '搜索 "{{ query }}" 的结果',
+            this.i18n.searchResultsFor || 'Search results for "{{ query }}"',
             { query: this.searchQuery },
           );
         }
@@ -576,15 +620,39 @@
     renderEmptyState(message) {
       return `
         <div class="help-center__empty-state" role="status">
-          <span class="help-center__empty-state-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-              <rect x="4" y="4" width="16" height="16" rx="2"></rect>
-              <line x1="8" y1="12" x2="16" y2="12"></line>
-            </svg>
-          </span>
           <p class="help-center__empty-state-text">${escapeHtml(message)}</p>
         </div>
       `;
+    }
+
+    renderProductHero() {
+      if (!this.productHero) return;
+      const product = this.productMap[this.selectedProduct];
+      if (!product) {
+        this.productHero.innerHTML = "";
+        return;
+      }
+
+      const videos = this.getProductItems(this.selectedProduct, "video");
+      const featuredVideo = videos[0];
+      let mediaMarkup = "";
+
+      if (featuredVideo?.videoUrl) {
+        mediaMarkup = videoCoverMarkup(featuredVideo.videoUrl, featuredVideo.title, {
+          poster: getVideoThumbnail(featuredVideo),
+        });
+      } else if (product.imageUrl) {
+        mediaMarkup = `<img class="help-center__product-hero-image" src="${escapeHtml(product.imageUrl)}" alt="${escapeHtml(product.title)}">`;
+      } else {
+        mediaMarkup = `<div class="help-center__product-placeholder">${PLACEHOLDER_ICON}</div>`;
+      }
+
+      this.productHero.innerHTML = `
+        <h1 class="help-center__product-hero-title">${escapeHtml(product.title)}</h1>
+        ${product.description ? `<p class="help-center__product-hero-desc">${escapeHtml(product.description)}</p>` : ""}
+        <div class="help-center__product-hero-media">${mediaMarkup}</div>
+      `;
+      this.bindVideoCards(this.productHero);
     }
 
     renderCategoryNav() {
@@ -605,105 +673,21 @@
           (tab) => `
           <button
             type="button"
-            class="help-center__category${tab.id === this.activeTab ? " is-active" : ""}"
+            class="help-center__tab${tab.id === this.activeTab ? " is-active" : ""}"
             data-category-tab="${escapeHtml(tab.id)}"
-          >
-            <span class="help-center__category-icon help-center__category-icon--${escapeHtml(tab.icon)}">${CATEGORY_ICONS[tab.icon] || ""}</span>
-            <span class="help-center__category-label">${escapeHtml(tab.label)}</span>
-          </button>
+          >${escapeHtml(tab.label)}</button>
         `,
         )
         .join("");
 
-      this.categoryNav
-        .querySelectorAll("[data-category-tab]")
-        .forEach((button) => {
-          button.addEventListener("click", () => {
-            this.activeTab = button.dataset.categoryTab || "video";
-            this.activeCategory = "all";
-            this.updateUrl();
-            this.render();
-          });
+      this.categoryNav.querySelectorAll("[data-category-tab]").forEach((button) => {
+        button.addEventListener("click", () => {
+          this.activeTab = button.dataset.categoryTab || "video";
+          this.collapsedGroups = new Set();
+          this.updateUrl();
+          this.render();
         });
-
-      const activeTabDef = tabs.find((tab) => tab.id === this.activeTab);
-      if (this.sectionTitle && activeTabDef) {
-        this.sectionTitle.textContent = activeTabDef.label;
-      }
-    }
-
-    renderSubcategoryNav(items) {
-      if (!this.subcategoryNav) return;
-
-      const categories = Array.from(
-        new Set(items.flatMap((item) => item.categories || []).filter(Boolean)),
-      ).sort((a, b) => a.localeCompare(b));
-
-      if (categories.length === 0) {
-        this.subcategoryNav.hidden = true;
-        this.subcategoryNav.innerHTML = "";
-        return;
-      }
-
-      this.subcategoryNav.hidden = false;
-      const allLabel = this.i18n.subcategoryAll || "全部";
-
-      this.subcategoryNav.innerHTML = [
-        `<button type="button" class="help-center__subcategory${this.activeCategory === "all" ? " is-active" : ""}" data-subcategory="all">${escapeHtml(allLabel)}</button>`,
-        ...categories.map(
-          (category) =>
-            `<button type="button" class="help-center__subcategory${this.activeCategory === category ? " is-active" : ""}" data-subcategory="${escapeHtml(category)}">${escapeHtml(category)}</button>`,
-        ),
-      ].join("");
-
-      this.subcategoryNav
-        .querySelectorAll("[data-subcategory]")
-        .forEach((button) => {
-          button.addEventListener("click", () => {
-            this.activeCategory = button.dataset.subcategory || "all";
-            this.updateUrl();
-            this.render();
-          });
-        });
-    }
-
-    renderAnchors(showManual, showFirmware) {
-      if (!this.anchors) return;
-
-      if (!showManual && !showFirmware) {
-        this.anchors.hidden = true;
-        this.anchors.innerHTML = "";
-        return;
-      }
-
-      if (showManual && showFirmware) {
-        this.anchors.hidden = false;
-        this.anchors.innerHTML = `
-          <button type="button" class="help-center__anchor" data-anchor="help-center-manual">${escapeHtml(this.i18n.sectionManual || "产品手册")}</button>
-          <button type="button" class="help-center__anchor" data-anchor="help-center-firmware">${escapeHtml(this.i18n.sectionFirmware || "固件")}</button>
-        `;
-        this.anchors.querySelectorAll("[data-anchor]").forEach((button) => {
-          button.addEventListener("click", () => {
-            const target = this.root.querySelector(
-              `#${button.dataset.anchor}`,
-            );
-            target?.scrollIntoView({ behavior: "smooth", block: "start" });
-          });
-        });
-        return;
-      }
-
-      this.anchors.hidden = true;
-      this.anchors.innerHTML = "";
-    }
-
-    filterByCategory(items) {
-      if (this.activeCategory === "all") return items;
-      return items.filter((item) =>
-        (item.categories || []).some(
-          (category) => normalize(category) === normalize(this.activeCategory),
-        ),
-      );
+      });
     }
 
     filterByQuery(items, query) {
@@ -712,26 +696,36 @@
       return items.filter((item) => item.searchText.includes(normalized));
     }
 
+    groupItems(items) {
+      const groups = [];
+      const map = new Map();
+      const fallback = this.i18n.uncategorized || "General";
+
+      for (const item of items) {
+        const key = item.categories?.[0] || fallback;
+        if (!map.has(key)) {
+          const group = { title: key, items: [] };
+          map.set(key, group);
+          groups.push(group);
+        }
+        map.get(key).items.push(item);
+      }
+
+      return groups;
+    }
+
     renderProductContent() {
       if (!this.results) return;
 
-      const allTabItems = this.getProductItems(
-        this.selectedProduct,
-        this.activeTab,
-      );
-      const tabBaseItems = this.filterByQuery(allTabItems, this.detailQuery);
-      const tabItems = this.filterByCategory(tabBaseItems);
-
+      this.renderProductHero();
       this.renderCategoryNav();
-      this.renderSubcategoryNav(allTabItems);
-      this.renderAnchors(
-        tabBaseItems.some((item) => item.type === "manual"),
-        tabBaseItems.some((item) => item.type === "firmware"),
-      );
+
+      const allTabItems = this.getProductItems(this.selectedProduct, this.activeTab);
+      const tabItems = this.filterByQuery(allTabItems, this.detailQuery);
 
       if (allTabItems.length === 0) {
         this.results.innerHTML = this.renderEmptyState(
-          this.i18n.noContentYet || "暂无内容。",
+          this.i18n.noContentYet || "No content yet.",
         );
         return;
       }
@@ -741,234 +735,144 @@
         return;
       }
 
-      switch (this.activeTab) {
-        case "video":
-          this.results.innerHTML = this.renderVideoGrid(tabItems);
-          this.bindVideoCards();
-          break;
-        case "faq":
-          this.results.innerHTML = this.renderFaqList(tabItems);
-          this.bindVideoCards();
-          break;
-        case "tutorial":
-          this.results.innerHTML = this.renderTutorialList(tabItems);
-          this.bindTutorialCards();
-          break;
-        case "troubleshooting":
-          this.results.innerHTML = this.renderFaqList(tabItems);
-          this.bindVideoCards();
-          break;
-        case "maintenance":
-          this.results.innerHTML = this.renderMaintenanceList(tabItems);
-          this.bindVideoCards();
-          break;
-        case "manual":
-        case "download":
-          this.results.innerHTML = this.renderDownloadSections(tabItems);
-          this.bindVideoCards();
-          break;
-        default:
-          this.results.innerHTML = "";
-      }
+      const groups = this.groupItems(tabItems);
+      this.results.innerHTML = groups
+        .map((group, index) => this.renderAccordionGroup(group, index))
+        .join("");
+      this.bindAccordion();
+      this.bindItemRows();
     }
 
-    renderVideoGrid(items) {
+    renderAccordionGroup(group, index) {
+      const groupId = `${this.activeTab}-${index}-${group.title}`;
+      const collapsed = this.collapsedGroups.has(groupId);
+      const collapseLabel = collapsed
+        ? this.i18n.expand || "Expand"
+        : this.i18n.collapse || "Collapse";
+
       return `
-        <div class="help-center__video-grid">
-          ${items
-            .map((item) => {
-              return `
-                <button
-                  type="button"
-                  class="help-center__video-card"
-                  data-video-url="${escapeHtml(item.videoUrl)}"
-                  data-video-title="${escapeHtml(item.title)}"
-                >
-                  <div class="help-center__video-thumb">
-                    ${videoThumbMedia(item.videoUrl, item.title, getVideoThumbnail(item))}
-                    <span class="help-center__video-thumb-title">${escapeHtml(item.title)}</span>
-                    <span class="help-center__video-play">${PLAY_ICON}</span>
-                  </div>
-                </button>
-              `;
-            })
-            .join("")}
-        </div>
+        <section class="help-center__accordion${collapsed ? " is-collapsed" : ""}" data-accordion="${escapeHtml(groupId)}">
+          <button type="button" class="help-center__accordion-toggle" data-accordion-toggle>
+            <span>${escapeHtml(group.title)}</span>
+            <span class="help-center__accordion-chevron" aria-hidden="true"></span>
+          </button>
+          <div class="help-center__accordion-body">
+            <div class="help-center__item-grid">
+              ${group.items.map((item) => this.renderItemRow(item)).join("")}
+            </div>
+            <button type="button" class="help-center__collapse-btn" data-accordion-toggle>
+              ${escapeHtml(collapseLabel)}
+            </button>
+          </div>
+        </section>
       `;
     }
 
-    renderFaqList(items) {
+    renderItemRow(item) {
       return `
-        <div class="help-center__faq-list">
-          ${items
-            .map(
-              (item) => `
-              <details class="help-center__faq-item">
-                <summary>${escapeHtml(item.title)}</summary>
-                <div class="help-center__faq-answer help-center__rich-text">${withVideoCovers(item.bodyHtml)}</div>
-              </details>
-            `,
-            )
-            .join("")}
-        </div>
+        <button type="button" class="help-center__item-row" data-item-id="${escapeHtml(item.id)}">
+          <span class="help-center__item-title">${escapeHtml(item.title)}</span>
+          <span class="help-center__item-arrow" aria-hidden="true">→</span>
+        </button>
       `;
     }
 
-    renderTutorialList(items) {
-      return `
-        <div class="help-center__article-list">
-          ${items
-            .map((item) => {
-              const embedded = embeddedVideoSource(item.bodyHtml);
-              return `
-              <article class="help-center__article-item" data-tutorial-title="${escapeHtml(item.title)}">
-                ${
-                  embedded
-                    ? videoCoverMarkup(embedded.url, item.title, {
-                        interactive: false,
-                        poster: embedded.poster,
-                      })
-                    : ""
-                }
-                <div class="help-center__article-info">
-                  <h3>${escapeHtml(item.title)}</h3>
-                  ${item.category ? `<p class="help-center__article-meta">${escapeHtml(item.category)}</p>` : ""}
-                </div>
-                <div class="help-center__article-body help-center__rich-text">${stripEmbeddedVideos(item.bodyHtml)}</div>
-              </article>
-            `;
-            })
-            .join("")}
-        </div>
-      `;
+    bindAccordion() {
+      this.results?.querySelectorAll("[data-accordion]").forEach((section) => {
+        const groupId = section.getAttribute("data-accordion") || "";
+        section.querySelectorAll("[data-accordion-toggle]").forEach((button) => {
+          button.addEventListener("click", () => {
+            if (this.collapsedGroups.has(groupId)) {
+              this.collapsedGroups.delete(groupId);
+            } else {
+              this.collapsedGroups.add(groupId);
+            }
+            this.renderProductContent();
+          });
+        });
+      });
     }
 
-    renderMaintenanceList(items) {
-      return `
-        <div class="help-center__article-list">
-          ${items
-            .map((item) => {
-              return `
-                <article class="help-center__download-item">
-                  <div class="help-center__download-info">
-                    <h3>${escapeHtml(item.title)}</h3>
-                    ${
-                      item.videoUrl
-                        ? `<button type="button" class="help-center__video-card help-center__video-card--inline" data-video-url="${escapeHtml(item.videoUrl)}" data-video-title="${escapeHtml(item.title)}">
-                            <div class="help-center__video-thumb">
-                              ${videoThumbMedia(item.videoUrl, item.title, getVideoThumbnail(item))}
-                              <span class="help-center__video-play">${PLAY_ICON}</span>
-                            </div>
-                          </button>`
-                        : ""
-                    }
-                  </div>
-                  ${
-                    item.fileUrl
-                      ? `<a class="help-center__download-btn" href="${escapeHtml(item.fileUrl)}" target="_blank" rel="noopener">${escapeHtml(this.i18n.downloadFirmware || "下载 SOP")}</a>`
-                      : ""
-                  }
-                </article>
-              `;
-            })
-            .join("")}
-        </div>
-      `;
+    bindItemRows(container = this.results) {
+      container?.querySelectorAll("[data-item-id]").forEach((button) => {
+        button.addEventListener("click", () => {
+          this.openItem(button.dataset.itemId || "");
+        });
+      });
     }
 
-    renderDownloadSections(items) {
-      const manuals = items.filter((item) => item.type === "manual");
-      const firmware = items.filter((item) => item.type === "firmware");
-      const sections = [];
+    openItem(itemId) {
+      const item = this.items.find((entry) => entry.id === itemId);
+      if (!item) return;
 
-      if (manuals.length > 0) {
-        sections.push(`
-          <section class="help-center__result-group" id="help-center-manual">
-            <h2 class="help-center__result-group-title">${escapeHtml(this.i18n.sectionManual || "产品手册")}</h2>
-            ${manuals
-              .map(
-                (item) => `
-                <article class="help-center__download-item">
-                  <div class="help-center__download-info">
-                    <h3>${escapeHtml(item.title)}</h3>
-                    ${item.description ? `<div class="help-center__rich-text">${renderStoredText(item.description)}</div>` : ""}
-                    ${item.version ? `<p class="help-center__download-meta">v${escapeHtml(item.version)}</p>` : ""}
-                  </div>
-                  ${
-                    item.fileUrl
-                      ? `<a class="help-center__download-btn" href="${escapeHtml(item.fileUrl)}" target="_blank" rel="noopener">${escapeHtml(this.i18n.downloadManual || "下载手册")}</a>`
-                      : ""
-                  }
-                </article>
-              `,
-              )
-              .join("")}
-          </section>
-        `);
+      if (item.type === "video" && item.videoUrl) {
+        this.openVideoModal(item.videoUrl, item.title);
+        return;
       }
 
-      if (firmware.length > 0) {
-        sections.push(`
-          <section class="help-center__result-group" id="help-center-firmware">
-            <h2 class="help-center__result-group-title">${escapeHtml(this.i18n.sectionFirmware || "固件")}</h2>
-            ${firmware
-              .map(
-                (item) => `
-                <article class="help-center__download-item">
-                  <div class="help-center__download-info">
-                    <h3>${escapeHtml(item.title)}</h3>
-                    ${item.version ? `<p class="help-center__download-meta">v${escapeHtml(item.version)}</p>` : ""}
-                    ${
-                      item.videoUrl
-                        ? videoCoverMarkup(item.videoUrl, item.title, {
-                            poster: getVideoThumbnail(item),
-                          })
-                        : ""
-                    }
-                    ${
-                      item.bodyHtml
-                        ? `<div class="help-center__rich-text">${withVideoCovers(item.bodyHtml)}</div>`
-                        : ""
-                    }
-                  </div>
-                  ${
-                    item.fileUrl
-                      ? `<a class="help-center__download-btn" href="${escapeHtml(item.fileUrl)}" target="_blank" rel="noopener">${escapeHtml(this.i18n.downloadFirmware || "下载固件")}</a>`
-                      : ""
-                  }
-                </article>
-              `,
-              )
-              .join("")}
-          </section>
-        `);
+      if (item.type === "manual" && item.fileUrl) {
+        window.open(item.fileUrl, "_blank", "noopener");
+        return;
       }
 
-      return sections.join("");
+      if (item.type === "firmware") {
+        this.openContentModal(item);
+        return;
+      }
+
+      this.openContentModal(item);
     }
 
     renderSearchContent() {
       if (!this.searchResults) return;
 
       const filtered = this.filterByQuery(this.items, this.searchQuery);
+      const query = normalize(this.searchQuery);
+      const matchingProducts = this.supportProducts.filter((product) =>
+        normalize(`${product.title} ${product.handle} ${product.description || ""}`).includes(query),
+      );
 
       if (this.summary) {
         this.summary.textContent = interpolate(
           this.i18n.resultsCount || "{{ count }} result(s)",
-          { count: filtered.length },
+          { count: filtered.length + matchingProducts.length },
         );
       }
 
-      if (filtered.length === 0) {
+      if (this.searchProducts) {
+        if (matchingProducts.length === 0) {
+          this.searchProducts.innerHTML = "";
+        } else {
+          this.searchProducts.innerHTML = matchingProducts
+            .map((product) => {
+              const imageMarkup = product.imageUrl
+                ? `<img src="${escapeHtml(product.imageUrl)}" alt="${escapeHtml(product.title)}" loading="lazy">`
+                : `<div class="help-center__product-placeholder">${PLACEHOLDER_ICON}</div>`;
+              return `
+                <button type="button" class="help-center__product-card" data-product="${escapeHtml(product.handle)}">
+                  <span class="help-center__product-card-media">${imageMarkup}</span>
+                  <span class="help-center__product-card-title">${escapeHtml(product.title)}</span>
+                </button>
+              `;
+            })
+            .join("");
+          this.searchProducts.querySelectorAll("[data-product]").forEach((button) => {
+            button.addEventListener("click", () => {
+              this.openProduct(button.dataset.product || "");
+            });
+          });
+        }
+      }
+
+      if (filtered.length === 0 && matchingProducts.length === 0) {
         this.searchResults.innerHTML = this.renderEmptyState(this.emptyText);
         return;
       }
 
-      this.searchResults.innerHTML = filtered
-        .map((item) => this.renderSearchItem(item))
-        .join("");
-      this.bindVideoCards(this.searchResults);
-      this.bindTutorialCards(this.searchResults);
+      this.searchResults.innerHTML = filtered.length
+        ? `<div class="help-center__item-grid">${filtered.map((item) => this.renderSearchItem(item)).join("")}</div>`
+        : "";
+      this.bindItemRows(this.searchResults);
     }
 
     renderSearchItem(item) {
@@ -976,65 +880,15 @@
         .map((handle) => this.productLabel(handle))
         .join(", ");
 
-      if (item.type === "video") {
-        return `
-          <div class="help-center__search-result">
-            <span class="help-center__badge">${escapeHtml(item.typeLabel)}</span>
-            <button type="button" class="help-center__video-card help-center__video-card--inline" data-video-url="${escapeHtml(item.videoUrl)}" data-video-title="${escapeHtml(item.title)}">
-              <div class="help-center__video-thumb">
-                ${videoThumbMedia(item.videoUrl, item.title, getVideoThumbnail(item))}
-                <span class="help-center__video-thumb-title">${escapeHtml(item.title)}</span>
-                <span class="help-center__video-play">${PLAY_ICON}</span>
-              </div>
-            </button>
-            ${productNames ? `<p class="help-center__search-meta">${escapeHtml(productNames)}</p>` : ""}
-          </div>
-        `;
-      }
-
-      if (item.type === "tutorial") {
-        const embedded = embeddedVideoSource(item.bodyHtml);
-        return `
-          <article class="help-center__search-card help-center__article-item" data-tutorial-title="${escapeHtml(item.title)}">
-            <span class="help-center__badge">${escapeHtml(item.typeLabel)}</span>
-            ${
-              embedded
-                ? videoCoverMarkup(embedded.url, item.title, {
-                    interactive: false,
-                    poster: embedded.poster,
-                  })
-                : ""
-            }
-            <h3>${escapeHtml(item.title)}</h3>
-            ${productNames ? `<p class="help-center__search-meta">${escapeHtml(productNames)}</p>` : ""}
-            ${item.bodyHtml ? `<div class="help-center__rich-text help-center__article-body">${stripEmbeddedVideos(item.bodyHtml)}</div>` : ""}
-          </article>
-        `;
-      }
-
-      const embedded = embeddedVideoSource(item.bodyHtml);
       return `
-        <article class="help-center__search-card">
-          <span class="help-center__badge">${escapeHtml(item.typeLabel)}</span>
-          <h3>${escapeHtml(item.title)}</h3>
-          ${productNames ? `<p class="help-center__search-meta">${escapeHtml(productNames)}</p>` : ""}
-          ${
-            item.videoUrl
-              ? videoCoverMarkup(item.videoUrl, item.title, {
-                  poster: getVideoThumbnail(item),
-                })
-              : embedded
-                ? videoCoverMarkup(embedded.url, item.title, { poster: embedded.poster })
-                : ""
-          }
-          ${item.bodyHtml ? `<div class="help-center__rich-text">${stripEmbeddedVideos(item.bodyHtml)}</div>` : ""}
-          ${item.description ? `<div class="help-center__rich-text">${renderStoredText(item.description)}</div>` : ""}
-          ${
-            item.fileUrl
-              ? `<a class="help-center__download-btn" href="${escapeHtml(item.fileUrl)}" target="_blank" rel="noopener">${escapeHtml(this.i18n.downloadManual || "下载手册")}</a>`
-              : ""
-          }
-        </article>
+        <button type="button" class="help-center__item-row help-center__item-row--search" data-item-id="${escapeHtml(item.id)}">
+          <span class="help-center__item-copy">
+            <span class="help-center__badge">${escapeHtml(item.typeLabel || "")}</span>
+            <span class="help-center__item-title">${escapeHtml(item.title)}</span>
+            ${productNames ? `<span class="help-center__search-meta">${escapeHtml(productNames)}</span>` : ""}
+          </span>
+          <span class="help-center__item-arrow" aria-hidden="true">→</span>
+        </button>
       `;
     }
 
@@ -1058,10 +912,8 @@
         ? `<video src="${escapeHtml(url)}" title="${escapeHtml(title)}" controls autoplay playsinline></video>`
         : `<iframe src="${escapeHtml(toEmbedUrl(url))}" title="${escapeHtml(title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
 
-      // 将弹窗 teleport 到 body 末尾，脱离父容器的 stacking context 限制
-      // 避免主题的 transform / contain / isolation 等 CSS 属性影响 fixed 定位层级
+      applyThemeVars(this.root, this.videoModal);
       document.body.appendChild(this.videoModal);
-
       this.videoModal.hidden = false;
       document.body.style.overflow = "hidden";
     }
@@ -1073,51 +925,48 @@
       document.body.style.overflow =
         this.tutorialModal && !this.tutorialModal.hidden ? "hidden" : "";
 
-      // 将弹窗节点移回原始父容器，保持 DOM 结构完整
       if (this.videoModalParent && !this.videoModalParent.contains(this.videoModal)) {
         this.videoModalParent.appendChild(this.videoModal);
       }
     }
 
-    /* =====================================================
-       图文教程弹窗控制方法（Teleport + URL 状态同步机制）
-       ===================================================== */
+    openContentModal(item) {
+      if (!this.tutorialModal || !this.tutorialBody || !item) return;
 
-    bindTutorialCards(container = this.results) {
-      container?.querySelectorAll(".help-center__article-item").forEach((card) => {
-        card.addEventListener("click", () => {
-          const title = card.getAttribute("data-tutorial-title") || "";
-          this.openTutorialModalByTitle(title);
-        });
-      });
-    }
+      const embedded = embeddedVideoSource(item.bodyHtml);
+      const downloadLabel =
+        item.type === "firmware"
+          ? this.i18n.downloadFirmware || "Download SOP"
+          : this.i18n.downloadManual || "Download manual";
 
-    openTutorialModalByTitle(title) {
-      if (!this.tutorialModal || !this.tutorialBody || !title) return;
-
-      // 匹配对应标题的教程数据
-      const item = this.items.find(
-        (x) => x.type === "tutorial" && x.title === title
-      );
-      if (!item) return;
-
-      // 渲染文章细节
       this.tutorialBody.innerHTML = `
-        <h1 class="help-center__tutorial-title" style="margin-top: 0; font-size: 1.8rem; margin-bottom: 0.5em; border-bottom: 1px solid var(--hc-border); padding-bottom: 0.5em; color: var(--hc-text);">${escapeHtml(item.title)}</h1>
-        ${item.category ? `<p class="help-center__article-meta" style="margin-bottom: 2em; color: var(--hc-muted); font-size: 0.9rem;">${escapeHtml(item.category)}</p>` : ""}
-        <div class="help-center__rich-content help-center__rich-text">${withVideoCovers(item.bodyHtml)}</div>
+        <h1 class="help-center__tutorial-title">${escapeHtml(item.title)}</h1>
+        ${item.category ? `<p class="help-center__article-meta">${escapeHtml(item.category)}</p>` : ""}
+        ${
+          item.videoUrl
+            ? videoCoverMarkup(item.videoUrl, item.title, { poster: getVideoThumbnail(item) })
+            : embedded
+              ? videoCoverMarkup(embedded.url, item.title, { poster: embedded.poster })
+              : ""
+        }
+        ${item.bodyHtml ? `<div class="help-center__rich-content help-center__rich-text">${withVideoCovers(stripEmbeddedVideos(item.bodyHtml))}</div>` : ""}
+        ${item.descriptionHtml ? `<div class="help-center__rich-text">${item.descriptionHtml}</div>` : ""}
+        ${item.version ? `<p class="help-center__download-meta">v${escapeHtml(item.version)}</p>` : ""}
+        ${
+          item.fileUrl
+            ? `<a class="help-center__download-btn" href="${escapeHtml(item.fileUrl)}" target="_blank" rel="noopener">${escapeHtml(downloadLabel)}</a>`
+            : ""
+        }
       `;
       this.bindVideoCards(this.tutorialBody);
 
-      // 弹窗 Teleport 至 body 底端，脱离父容器隔离层限制，解决 z-index 难题
+      applyThemeVars(this.root, this.tutorialModal);
       document.body.appendChild(this.tutorialModal);
-
       this.tutorialModal.hidden = false;
       document.body.style.overflow = "hidden";
 
-      // 更新地址栏参数 ?tutorial=title
       const url = new URL(window.location.href);
-      url.searchParams.set("tutorial", title);
+      url.searchParams.set("item", item.id);
       window.history.pushState({ isModalOpen: true }, "", url.toString());
     }
 
@@ -1128,38 +977,45 @@
       this.tutorialBody.innerHTML = "";
       document.body.style.overflow = "";
 
-      // 将弹窗移回其原先的父容器中
       if (this.tutorialModalParent && !this.tutorialModalParent.contains(this.tutorialModal)) {
         this.tutorialModalParent.appendChild(this.tutorialModal);
       }
 
-      // 清除地址栏参数 ?tutorial
       const url = new URL(window.location.href);
-      url.searchParams.delete("tutorial");
-      window.history.pushState({}, "", url.toString());
+      if (url.searchParams.has("item") || url.searchParams.has("tutorial")) {
+        url.searchParams.delete("item");
+        url.searchParams.delete("tutorial");
+        window.history.pushState({}, "", url.toString());
+      }
     }
 
     bindEvents() {
-      const heroSubmit = this.root.querySelector("[data-help-search-submit]");
-      const detailSubmit = this.root.querySelector(
-        "[data-help-search-detail-submit]",
-      );
+      const heroForm = this.root.querySelector("[data-help-search-form]");
+      const detailForm = this.root.querySelector("[data-help-search-detail-form]");
 
       this.root.querySelectorAll("[data-help-back]").forEach((button) => {
         button.addEventListener("click", () => this.goHome());
       });
 
+      this.root.querySelectorAll("[data-help-jump]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const target = this.root.querySelector(`#${button.dataset.helpJump}`);
+          target?.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+      });
+
+      this.root.querySelectorAll("[data-help-popular-item]").forEach((button) => {
+        button.addEventListener("click", () => {
+          this.openSearch(button.getAttribute("data-help-popular-item") || "");
+        });
+      });
+
       if (this.heroSearch) {
         this.heroSearch.placeholder = this.searchPlaceholder;
-        this.heroSearch.addEventListener("keydown", (event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            this.openSearch(this.heroSearch.value);
-          }
-        });
       }
 
-      heroSubmit?.addEventListener("click", () => {
+      heroForm?.addEventListener("submit", (event) => {
+        event.preventDefault();
         this.openSearch(this.heroSearch?.value || "");
       });
 
@@ -1169,39 +1025,21 @@
           this.detailQuery = this.detailSearch.value;
           if (this.view === "product") this.render();
         });
-        this.detailSearch.addEventListener("keydown", (event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            this.detailQuery = this.detailSearch.value;
-            if (this.view === "search") {
-              this.searchQuery = this.detailQuery.trim();
-              if (this.detailTitle) {
-                this.detailTitle.textContent = interpolate(
-                  this.i18n.searchResultsFor || '搜索 "{{ query }}" 的结果',
-                  { query: this.searchQuery },
-                );
-              }
-              this.updateUrl();
-              this.renderSearchContent();
-              return;
-            }
-            this.render();
-          }
-        });
       }
 
-      detailSubmit?.addEventListener("click", () => {
+      detailForm?.addEventListener("submit", (event) => {
+        event.preventDefault();
         this.detailQuery = this.detailSearch?.value || "";
         if (this.view === "search") {
-          this.searchQuery = this.detailQuery.trim();
-          if (this.detailTitle) {
-            this.detailTitle.textContent = interpolate(
-              this.i18n.searchResultsFor || '搜索 "{{ query }}" 的结果',
-              { query: this.searchQuery },
-            );
-          }
-          this.updateUrl();
-          this.renderSearchContent();
+          this.openSearch(this.detailQuery);
+          return;
+        }
+        if (this.view === "product" && !this.detailQuery.trim()) {
+          this.render();
+          return;
+        }
+        if (this.view === "home") {
+          this.openSearch(this.detailQuery);
           return;
         }
         this.render();

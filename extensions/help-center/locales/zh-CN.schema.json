@@ -2,102 +2,61 @@
   "help_center": {
     "name": "帮助中心",
     "settings": {
-      "heading": {
-        "label": "标题",
-        "default": "帮助中心"
+      "copy_header": { "content": "文案" },
+      "heading": { "label": "标题" },
+      "subheading": { "label": "副标题" },
+      "search_placeholder": { "label": "搜索框占位文字" },
+      "search_button_text": { "label": "搜索按钮文字" },
+      "popular_label": { "label": "热门搜索标签" },
+      "popular_items": {
+        "label": "热门搜索",
+        "info": "每行一个。点击后会按该关键词搜索支持内容。"
       },
-      "subheading": {
-        "label": "副标题",
-        "default": "解决问题、阅读专家技巧与指南，更快获得支持。"
-      },
-      "product_support_heading": {
-        "label": "产品支持标题",
-        "default": "产品支持"
-      },
-      "search_placeholder": {
-        "label": "搜索框占位文字",
-        "default": "搜索支持内容"
-      },
-      "empty_text": {
-        "label": "无结果提示",
-        "default": "未找到匹配的内容。"
-      },
-      "no_products_text": {
-        "label": "无产品提示",
-        "default": "未找到支持产品。"
-      },
-      "products_header": {
-        "content": "产品"
-      },
-      "products": {
-        "label": "支持产品"
-      },
+      "product_support_heading": { "label": "产品支持标题" },
+      "contact_heading": { "label": "联系我们标题" },
+      "empty_text": { "label": "无结果提示" },
+      "no_products_text": { "label": "无产品提示" },
+      "nav_header": { "content": "锚点导航" },
+      "show_jump_nav": { "label": "显示锚点导航" },
+      "jump_product_label": { "label": "产品支持锚点文字" },
+      "jump_contact_label": { "label": "联系我们锚点文字" },
+      "jump_order_label": { "label": "订单追踪锚点文字" },
+      "order_tracking_url": { "label": "订单追踪链接" },
+      "products_header": { "content": "产品" },
+      "products": { "label": "支持产品" },
       "products_info": {
         "content": "选择要在支持中心首页展示的产品。留空则自动显示所有已关联支持内容的产品。"
       },
-      "colors_header": {
-        "content": "配色"
+      "contact_header": { "content": "联系我们" },
+      "show_contact": { "label": "显示联系我们" },
+      "contact_cards": {
+        "label": "联系卡片",
+        "info": "每行一张卡片，格式：标题 | 说明 | 链接"
       },
-      "color_background": {
-        "label": "背景色"
-      },
-      "color_hero_background": {
-        "label": "头图背景色"
-      },
-      "color_text": {
-        "label": "文字颜色"
-      },
-      "color_muted": {
-        "label": "次要文字颜色"
-      },
-      "color_accent": {
-        "label": "强调色"
-      },
-      "color_accent_text": {
-        "label": "强调色文字"
-      },
-      "color_search_button": {
-        "label": "搜索按钮颜色"
-      },
-      "color_card_background": {
-        "label": "卡片背景"
-      },
-      "color_border": {
-        "label": "边框颜色"
-      },
-      "color_input_background": {
-        "label": "输入框背景"
-      },
-      "content_header": {
-        "content": "内容显示"
-      },
-      "show_faq": {
-        "label": "显示 FAQs"
-      },
-      "show_videos": {
-        "label": "显示 Getting Started"
-      },
-      "show_tutorials": {
-        "label": "显示 Operation & Features"
-      },
-      "show_troubleshooting": {
-        "label": "显示 Troubleshooting"
-      },
-      "show_manuals": {
-        "label": "显示 User manual"
-      },
-      "show_firmware": {
-        "label": "显示 Maintenance"
-      },
-      "spacing_header": {
-        "content": "间距"
-      },
-      "padding_top": {
-        "label": "顶部填充"
-      },
-      "padding_bottom": {
-        "label": "底部填充"
-      }
+      "colors_header": { "content": "配色" },
+      "color_background": { "label": "背景色" },
+      "color_hero_background": { "label": "头图背景色" },
+      "color_text": { "label": "文字颜色" },
+      "color_muted": { "label": "次要文字颜色" },
+      "color_accent": { "label": "强调色" },
+      "color_accent_text": { "label": "强调色文字" },
+      "color_search_button": { "label": "搜索按钮颜色" },
+      "color_card_background": { "label": "卡片背景" },
+      "color_border": { "label": "边框颜色" },
+      "color_input_background": { "label": "输入框背景" },
+      "color_jump_background": { "label": "锚点导航背景" },
+      "content_header": { "content": "内容显示" },
+      "show_popular": { "label": "显示热门搜索" },
+      "show_faq": { "label": "显示 FAQs" },
+      "show_videos": { "label": "显示 Getting Started" },
+      "show_tutorials": { "label": "显示 Operation & Features" },
+      "show_troubleshooting": { "label": "显示 Troubleshooting" },
+      "show_manuals": { "label": "显示 User manual" },
+      "show_firmware": { "label": "显示 Maintenance" },
+      "spacing_header": { "content": "间距" },
+      "content_width": { "label": "内容宽度" },
+      "padding_top": { "label": "顶部填充" },
+      "padding_bottom": { "label": "底部填充" }
     }
   }
 }

@@ -1,3 +1,47 @@
+{% doc %}
+  Renders the storefront help center in a single theme app block.
+  @param {string} [heading]
+  @param {string} [subheading]
+  @param {string} [product_support_heading]
+  @param {string} [contact_heading]
+  @param {string} [search_placeholder]
+  @param {string} [search_button_text]
+  @param {string} [popular_label]
+  @param {string} [popular_items]
+  @param {string} [empty_text]
+  @param {string} [no_products_text]
+  @param {boolean} [show_jump_nav]
+  @param {string} [jump_product_label]
+  @param {string} [jump_contact_label]
+  @param {string} [jump_order_label]
+  @param {string} [order_tracking_url]
+  @param {boolean} [show_popular]
+  @param {boolean} [show_contact]
+  @param {string} [contact_cards]
+  @param {boolean} [show_faq]
+  @param {boolean} [show_videos]
+  @param {boolean} [show_tutorials]
+  @param {boolean} [show_troubleshooting]
+  @param {boolean} [show_manuals]
+  @param {boolean} [show_firmware]
+  @param {string} [color_background]
+  @param {string} [color_text]
+  @param {string} [color_muted]
+  @param {string} [color_accent]
+  @param {string} [color_accent_text]
+  @param {string} [color_card_background]
+  @param {string} [color_border]
+  @param {string} [color_input_background]
+  @param {string} [color_hero_background]
+  @param {string} [color_search_button]
+  @param {string} [color_jump_background]
+  @param {number} [content_width]
+  @param {number} [padding_top]
+  @param {number} [padding_bottom]
+  @param {boolean} [has_configured_products]
+  @param {string} [products_json]
+  @param {string} [shopify_attributes]
+{% enddoc %}
 {{ 'help-center.css' | asset_url | stylesheet_tag }}
 <script src="{{ 'help-center-category-icons.js' | asset_url }}" defer></script>
 <script src="{{ 'help-center.js' | asset_url }}" defer></script>
@@ -18,9 +62,24 @@
     assign product_support_heading = 'help_center.default_product_support_heading' | t
   endif
 
+  assign contact_heading = contact_heading | default: ''
+  if contact_heading == blank
+    assign contact_heading = 'help_center.default_contact_heading' | t
+  endif
+
   assign search_placeholder = search_placeholder | default: ''
   if search_placeholder == blank
     assign search_placeholder = 'help_center.default_search_placeholder' | t
+  endif
+
+  assign search_button_text = search_button_text | default: ''
+  if search_button_text == blank
+    assign search_button_text = 'help_center.search_label' | t
+  endif
+
+  assign popular_label = popular_label | default: ''
+  if popular_label == blank
+    assign popular_label = 'help_center.default_popular_label' | t
   endif
 
   assign empty_text = empty_text | default: ''
@@ -33,43 +92,67 @@
     assign no_products_text = 'help_center.no_support_products' | t
   endif
 
-  assign show_faq = show_faq | default: true
-  assign show_videos = show_videos | default: true
-  assign show_tutorials = show_tutorials | default: true
-  assign show_troubleshooting = show_troubleshooting | default: true
-  assign show_manuals = show_manuals | default: true
-  assign show_firmware = show_firmware | default: true
-  assign default_tab = default_tab | default: 'all'
+  assign jump_product_label = jump_product_label | default: product_support_heading
+  assign jump_contact_label = jump_contact_label | default: contact_heading
+  assign jump_order_label = jump_order_label | default: ''
+  if jump_order_label == blank
+    assign jump_order_label = 'help_center.default_order_tracking' | t
+  endif
+
+  if show_faq == nil
+    assign show_faq = true
+  endif
+  if show_videos == nil
+    assign show_videos = true
+  endif
+  if show_tutorials == nil
+    assign show_tutorials = true
+  endif
+  if show_troubleshooting == nil
+    assign show_troubleshooting = true
+  endif
+  if show_manuals == nil
+    assign show_manuals = true
+  endif
+  if show_firmware == nil
+    assign show_firmware = true
+  endif
+  if show_popular == nil
+    assign show_popular = true
+  endif
+  if show_contact == nil
+    assign show_contact = true
+  endif
+  if show_jump_nav == nil
+    assign show_jump_nav = true
+  endif
 
   assign has_configured_products = has_configured_products | default: false
   assign products_json = products_json | default: '[]'
 
-  assign color_background = color_background | default: '#ffffff'
-  assign color_text = color_text | default: '#1d1d1f'
-  assign color_muted = color_muted | default: '#86868b'
-  assign color_accent = color_accent | default: '#121212'
-  assign color_accent_text = color_accent_text | default: '#ffffff'
-  assign color_card_background = color_card_background | default: '#ffffff'
-  assign color_border = color_border | default: '#f2f2f2'
-  assign color_input_background = color_input_background | default: '#ffffff'
-  assign color_hero_background = color_hero_background | default: '#fbfbfd'
+  assign color_background = color_background | default: '#000000'
+  assign color_text = color_text | default: '#ffffff'
+  assign color_muted = color_muted | default: '#a1a1a6'
+  assign color_accent = color_accent | default: '#32c9b7'
+  assign color_accent_text = color_accent_text | default: '#04110f'
+  assign color_card_background = color_card_background | default: '#1c1c1e'
+  assign color_border = color_border | default: '#2c2c2e'
+  assign color_input_background = color_input_background | default: '#1c1c1e'
+  assign color_hero_background = color_hero_background | default: '#000000'
   assign color_search_button = color_search_button | default: '#32c9b7'
+  assign color_jump_background = color_jump_background | default: '#111111'
 
-  assign faq_entries = shop.metaobjects['$app:faq'].values
-  assign video_entries = shop.metaobjects['$app:video_tutorial'].values
-  assign tutorial_entries = shop.metaobjects['$app:tutorial'].values
-  assign troubleshooting_entries = shop.metaobjects['$app:troubleshooting'].values
-  assign manual_entries = shop.metaobjects['$app:manual'].values
-  assign firmware_entries = shop.metaobjects['$app:firmware'].values
-
+  assign content_width = content_width | default: 1120
   assign padding_top = padding_top | default: 40
-  assign padding_bottom = padding_bottom | default: 40
+  assign padding_bottom = padding_bottom | default: 48
+
+  assign popular_lines = popular_items | default: '' | newline_to_br | split: '<br />'
+  assign contact_lines = contact_cards | default: '' | newline_to_br | split: '<br />'
 %}
 
 <div
   class="help-center"
   data-help-center-root
-  data-default-tab="{{ default_tab }}"
   data-search-placeholder="{{ search_placeholder | escape }}"
   data-empty-text="{{ empty_text | escape }}"
   data-no-products-text="{{ no_products_text | escape }}"
@@ -80,6 +163,7 @@
   data-show-manuals="{{ show_manuals }}"
   data-show-firmware="{{ show_firmware }}"
   data-configured-products-only="{% if has_configured_products %}true{% else %}false{% endif %}"
+  {{ shopify_attributes }}
   style="
     --hc-bg: {{ color_background }};
     --hc-text: {{ color_text }};
@@ -91,6 +175,8 @@
     --hc-input-bg: {{ color_input_background }};
     --hc-hero-bg: {{ color_hero_background }};
     --hc-search-btn: {{ color_search_button }};
+    --hc-jump-bg: {{ color_jump_background }};
+    --hc-content-width: {{ content_width }}px;
     --hc-padding-top: {{ padding_top }}px;
     --hc-padding-bottom: {{ padding_bottom }}px;
   "
@@ -104,84 +190,130 @@
         {% if subheading != blank %}
           <p class="help-center__subheading">{{ subheading }}</p>
         {% endif %}
-        <div class="help-center__search-wrap">
+        <form class="help-center__search-form" data-help-search-form>
           <input
             class="help-center__search help-center__search--hero"
             type="search"
+            name="q"
             data-help-search-hero
             placeholder="{{ search_placeholder | escape }}"
             aria-label="{{ search_placeholder | escape }}"
           >
           <button
             class="help-center__search-btn"
-            type="button"
+            type="submit"
             data-help-search-submit
-            aria-label="{{ 'help_center.search_label' | t }}"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <circle cx="11" cy="11" r="8"></circle>
-              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
+            {{ search_button_text }}
           </button>
-        </div>
+        </form>
+        {% if show_popular %}
+          <div class="help-center__popular" data-help-popular>
+            <span class="help-center__popular-label">{{ popular_label }}</span>
+            <div class="help-center__popular-list">
+              {% for popular_line in popular_lines %}
+                {% assign popular_item = popular_line | strip %}
+                {% if popular_item != blank %}
+                  <button type="button" class="help-center__popular-item" data-help-popular-item="{{ popular_item | escape }}">
+                    {{ popular_item }}
+                  </button>
+                {% endif %}
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
       </section>
 
-      <section class="help-center__products">
+      {% if show_jump_nav %}
+        <nav class="help-center__jump" aria-label="{{ 'help_center.jump_nav_label' | t }}">
+          <button type="button" class="help-center__jump-link" data-help-jump="help-center-products">
+            {{ jump_product_label }}
+          </button>
+          {% if show_contact %}
+            <button type="button" class="help-center__jump-link" data-help-jump="help-center-contact">
+              {{ jump_contact_label }}
+            </button>
+          {% endif %}
+          {% if order_tracking_url != blank %}
+            <a class="help-center__jump-link" href="{{ order_tracking_url }}" target="_blank" rel="noopener">
+              {{ jump_order_label }}
+            </a>
+          {% else %}
+            <span class="help-center__jump-link help-center__jump-link--static">{{ jump_order_label }}</span>
+          {% endif %}
+        </nav>
+      {% endif %}
+
+      <section class="help-center__products" id="help-center-products">
         <h2 class="help-center__products-heading">{{ product_support_heading }}</h2>
-        <div class="help-center__product-grid" data-help-product-grid></div>
+        <div class="help-center__product-tabs" data-help-product-tabs></div>
+        <div class="help-center__product-feature" data-help-product-feature></div>
         <p class="help-center__empty help-center__empty--products" data-help-products-empty hidden>
           {{ no_products_text }}
         </p>
       </section>
+
+      {% if show_contact %}
+        <section class="help-center__contact" id="help-center-contact">
+          <h2 class="help-center__contact-heading">{{ contact_heading }}</h2>
+          <div class="help-center__contact-grid">
+            {% for contact_line in contact_lines %}
+              {% assign contact_item = contact_line | strip %}
+              {% if contact_item != blank %}
+                {% assign contact_parts = contact_item | split: '|' %}
+                {% assign contact_title = contact_parts[0] | strip %}
+                {% assign contact_text = contact_parts[1] | strip %}
+                {% assign contact_url = contact_parts[2] | strip %}
+                {% if contact_title != blank %}
+                  {% if contact_url != blank %}
+                    <a class="help-center__contact-card" href="{{ contact_url }}" {% if contact_url contains 'http' %}target="_blank" rel="noopener"{% endif %}>
+                      <h3>{{ contact_title }}</h3>
+                      {% if contact_text != blank %}<p>{{ contact_text }}</p>{% endif %}
+                    </a>
+                  {% else %}
+                    <div class="help-center__contact-card">
+                      <h3>{{ contact_title }}</h3>
+                      {% if contact_text != blank %}<p>{{ contact_text }}</p>{% endif %}
+                    </div>
+                  {% endif %}
+                {% endif %}
+              {% endif %}
+            {% endfor %}
+          </div>
+        </section>
+      {% endif %}
     </div>
 
     <div class="help-center__view help-center__view--detail" data-help-view-detail hidden>
       <div class="help-center__detail-top">
-        <nav class="help-center__breadcrumb" aria-label="{{ 'help_center.breadcrumb_label' | t }}">
-          <button class="help-center__breadcrumb-link" type="button" data-help-back>
-            {{ 'help_center.breadcrumb_support' | t }}
-          </button>
-          <span class="help-center__breadcrumb-sep" aria-hidden="true">&gt;</span>
-          <button class="help-center__breadcrumb-link" type="button" data-help-back>
-            {{ 'help_center.breadcrumb_product_support' | t }}
-          </button>
-          <span class="help-center__breadcrumb-sep help-center__breadcrumb-sep--product" aria-hidden="true">&gt;</span>
-          <span class="help-center__breadcrumb-current" data-help-breadcrumb-product></span>
-        </nav>
-
-        <div class="help-center__search-wrap help-center__search-wrap--compact">
+        <button class="help-center__back" type="button" data-help-back>
+          {{ 'help_center.back_to_product_support' | t }}
+        </button>
+        <form class="help-center__search-form help-center__search-form--compact" data-help-search-detail-form>
           <input
             class="help-center__search help-center__search--detail"
             type="search"
+            name="q"
             data-help-search-detail
             placeholder="{{ search_placeholder | escape }}"
             aria-label="{{ search_placeholder | escape }}"
           >
-          <button
-            class="help-center__search-icon-btn"
-            type="button"
-            data-help-search-detail-submit
-            aria-label="{{ 'help_center.search_label' | t }}"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <circle cx="11" cy="11" r="8"></circle>
-              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
+          <button class="help-center__search-btn" type="submit" data-help-search-detail-submit>
+            {{ search_button_text }}
           </button>
-        </div>
+        </form>
       </div>
 
       <div class="help-center__detail-product" data-help-product-panel>
-        <nav class="help-center__category-nav" data-help-category-nav aria-label="{{ 'help_center.category_nav_label' | t }}"></nav>
-        <div class="help-center__subcategory-nav" data-help-subcategory-nav hidden></div>
-        <div class="help-center__anchors" data-help-anchors hidden></div>
-        <h1 class="help-center__section-title" data-help-section-title></h1>
+        <div class="help-center__product-hero" data-help-product-hero></div>
+        <nav class="help-center__tabs" data-help-category-nav aria-label="{{ 'help_center.category_nav_label' | t }}"></nav>
         <div class="help-center__results" data-help-results></div>
       </div>
 
       <div class="help-center__detail-search" data-help-search-panel hidden>
         <h1 class="help-center__section-title" data-help-detail-title></h1>
         <p class="help-center__summary" data-help-summary></p>
+        <div class="help-center__product-grid help-center__product-grid--search" data-help-search-products></div>
         <div class="help-center__results" data-help-search-results></div>
       </div>
     </div>
@@ -199,11 +331,10 @@
       </div>
     </div>
 
-    <!-- 图文教程弹窗 -->
     <div class="help-center__tutorial-modal" data-help-tutorial-modal hidden>
       <div class="help-center__tutorial-modal-backdrop" data-help-tutorial-close></div>
       <div class="help-center__tutorial-modal-content">
-        <button class="help-center__tutorial-modal-close" type="button" data-help-tutorial-close aria-label="Close">
+        <button class="help-center__tutorial-modal-close" type="button" data-help-tutorial-close aria-label="{{ 'help_center.close_content' | t }}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -224,6 +355,7 @@
       "resultsForModel": {{ 'help_center.results_for_model' | t | json }},
       "searchResultsFor": {{ 'help_center.search_results_for' | t | json }},
       "backToSupport": {{ 'help_center.back_to_support' | t | json }},
+      "backToProductSupport": {{ 'help_center.back_to_product_support' | t | json }},
       "breadcrumbSupport": {{ 'help_center.breadcrumb_support' | t | json }},
       "breadcrumbProductSupport": {{ 'help_center.breadcrumb_product_support' | t | json }},
       "tabVideos": {{ 'help_center.tab_videos' | t | json }},
@@ -236,7 +368,11 @@
       "sectionManual": {{ 'help_center.section_manual' | t | json }},
       "sectionFirmware": {{ 'help_center.section_firmware' | t | json }},
       "subcategoryAll": {{ 'help_center.subcategory_all' | t | json }},
-      "noContentYet": {{ 'help_center.no_content_yet' | t | json }}
+      "uncategorized": {{ 'help_center.uncategorized' | t | json }},
+      "collapse": {{ 'help_center.collapse' | t | json }},
+      "expand": {{ 'help_center.expand' | t | json }},
+      "noContentYet": {{ 'help_center.no_content_yet' | t | json }},
+      "searchProducts": {{ 'help_center.search_products' | t | json }}
     }
   </script>
 
@@ -245,7 +381,8 @@
   <script type="application/json" data-help-center-entries>
     [
       {%- assign first_item = true -%}
-      {%- for entry in faq_entries -%}
+      {%- paginate shop.metaobjects['$app:faq'].values by 250 -%}
+      {%- for entry in shop.metaobjects['$app:faq'].values -%}
         {%- if entry.published.value -%}
           {%- unless first_item -%},{%- endunless -%}
           {%- assign first_item = false -%}
@@ -265,7 +402,9 @@
           }
         {%- endif -%}
       {%- endfor -%}
-      {%- for entry in video_entries -%}
+      {%- endpaginate -%}
+      {%- paginate shop.metaobjects['$app:video_tutorial'].values by 250 -%}
+      {%- for entry in shop.metaobjects['$app:video_tutorial'].values -%}
         {%- if entry.published.value -%}
           {%- unless first_item -%},{%- endunless -%}
           {%- assign first_item = false -%}
@@ -285,7 +424,9 @@
           }
         {%- endif -%}
       {%- endfor -%}
-      {%- for entry in tutorial_entries -%}
+      {%- endpaginate -%}
+      {%- paginate shop.metaobjects['$app:tutorial'].values by 250 -%}
+      {%- for entry in shop.metaobjects['$app:tutorial'].values -%}
         {%- if entry.published.value -%}
           {%- unless first_item -%},{%- endunless -%}
           {%- assign first_item = false -%}
@@ -304,7 +445,9 @@
           }
         {%- endif -%}
       {%- endfor -%}
-      {%- for entry in troubleshooting_entries -%}
+      {%- endpaginate -%}
+      {%- paginate shop.metaobjects['$app:troubleshooting'].values by 250 -%}
+      {%- for entry in shop.metaobjects['$app:troubleshooting'].values -%}
         {%- if entry.published.value -%}
           {%- unless first_item -%},{%- endunless -%}
           {%- assign first_item = false -%}
@@ -324,7 +467,9 @@
           }
         {%- endif -%}
       {%- endfor -%}
-      {%- for entry in manual_entries -%}
+      {%- endpaginate -%}
+      {%- paginate shop.metaobjects['$app:manual'].values by 250 -%}
+      {%- for entry in shop.metaobjects['$app:manual'].values -%}
         {%- if entry.published.value -%}
           {%- unless first_item -%},{%- endunless -%}
           {%- assign first_item = false -%}
@@ -344,7 +489,9 @@
           }
         {%- endif -%}
       {%- endfor -%}
-      {%- for entry in firmware_entries -%}
+      {%- endpaginate -%}
+      {%- paginate shop.metaobjects['$app:firmware'].values by 250 -%}
+      {%- for entry in shop.metaobjects['$app:firmware'].values -%}
         {%- if entry.published.value -%}
           {%- unless first_item -%},{%- endunless -%}
           {%- assign first_item = false -%}
@@ -368,6 +515,7 @@
           }
         {%- endif -%}
       {%- endfor -%}
+      {%- endpaginate -%}
     ]
   </script>
 </div>

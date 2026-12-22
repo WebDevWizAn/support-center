@@ -2,102 +2,61 @@
   "help_center": {
     "name": "Centre d'aide",
     "settings": {
-      "heading": {
-        "label": "Titre",
-        "default": "Centre d'aide"
+      "copy_header": { "content": "Textes" },
+      "heading": { "label": "Titre" },
+      "subheading": { "label": "Sous-titre" },
+      "search_placeholder": { "label": "Texte indicatif de recherche" },
+      "search_button_text": { "label": "Texte du bouton de recherche" },
+      "popular_label": { "label": "Libellé des recherches populaires" },
+      "popular_items": {
+        "label": "Recherches populaires",
+        "info": "Un élément par ligne. Un clic lance une recherche avec ce mot-clé."
       },
-      "subheading": {
-        "label": "Sous-titre",
-        "default": "Trouvez des réponses, des guides et des téléchargements pour votre produit."
-      },
-      "product_support_heading": {
-        "label": "Titre de l'assistance produit",
-        "default": "Assistance produit"
-      },
-      "search_placeholder": {
-        "label": "Texte indicatif de recherche",
-        "default": "Rechercher dans l'assistance"
-      },
-      "empty_text": {
-        "label": "Message aucun résultat",
-        "default": "Aucun contenu correspondant."
-      },
-      "no_products_text": {
-        "label": "Message aucun produit",
-        "default": "Aucun produit d'assistance trouvé."
-      },
-      "products_header": {
-        "content": "Produits"
-      },
-      "products": {
-        "label": "Produits d'assistance"
-      },
+      "product_support_heading": { "label": "Titre assistance produit" },
+      "contact_heading": { "label": "Titre contact" },
+      "empty_text": { "label": "Message aucun résultat" },
+      "no_products_text": { "label": "Message aucun produit" },
+      "nav_header": { "content": "Navigation d'ancrage" },
+      "show_jump_nav": { "label": "Afficher la navigation d'ancrage" },
+      "jump_product_label": { "label": "Texte assistance produit" },
+      "jump_contact_label": { "label": "Texte contact" },
+      "jump_order_label": { "label": "Texte suivi de commande" },
+      "order_tracking_url": { "label": "Lien de suivi de commande" },
+      "products_header": { "content": "Produits" },
+      "products": { "label": "Produits d'assistance" },
       "products_info": {
         "content": "Sélectionnez les produits à afficher sur la page d'accueil de l'assistance. Laissez vide pour afficher automatiquement tous les produits liés à du contenu d'assistance."
       },
-      "colors_header": {
-        "content": "Couleurs"
+      "contact_header": { "content": "Contact" },
+      "show_contact": { "label": "Afficher le contact" },
+      "contact_cards": {
+        "label": "Cartes de contact",
+        "info": "Une carte par ligne, format : Titre | Texte | Lien"
       },
-      "color_background": {
-        "label": "Couleur d'arrière-plan"
-      },
-      "color_hero_background": {
-        "label": "Couleur d'arrière-plan de l'en-tête"
-      },
-      "color_text": {
-        "label": "Couleur du texte"
-      },
-      "color_muted": {
-        "label": "Couleur du texte secondaire"
-      },
-      "color_accent": {
-        "label": "Couleur d'accent"
-      },
-      "color_accent_text": {
-        "label": "Couleur du texte d'accent"
-      },
-      "color_search_button": {
-        "label": "Couleur du bouton de recherche"
-      },
-      "color_card_background": {
-        "label": "Arrière-plan des cartes"
-      },
-      "color_border": {
-        "label": "Couleur de bordure"
-      },
-      "color_input_background": {
-        "label": "Arrière-plan des champs"
-      },
-      "content_header": {
-        "content": "Affichage du contenu"
-      },
-      "show_faq": {
-        "label": "Afficher les FAQs"
-      },
-      "show_videos": {
-        "label": "Afficher Getting Started"
-      },
-      "show_tutorials": {
-        "label": "Afficher Operation & Features"
-      },
-      "show_troubleshooting": {
-        "label": "Afficher Troubleshooting"
-      },
-      "show_manuals": {
-        "label": "Afficher User manual"
-      },
-      "show_firmware": {
-        "label": "Afficher Maintenance"
-      },
-      "spacing_header": {
-        "content": "Espacement"
-      },
-      "padding_top": {
-        "label": "Marge supérieure"
-      },
-      "padding_bottom": {
-        "label": "Marge inférieure"
-      }
+      "colors_header": { "content": "Couleurs" },
+      "color_background": { "label": "Couleur d'arrière-plan" },
+      "color_hero_background": { "label": "Couleur d'arrière-plan de l'en-tête" },
+      "color_text": { "label": "Couleur du texte" },
+      "color_muted": { "label": "Couleur du texte secondaire" },
+      "color_accent": { "label": "Couleur d'accent" },
+      "color_accent_text": { "label": "Couleur du texte d'accent" },
+      "color_search_button": { "label": "Couleur du bouton de recherche" },
+      "color_card_background": { "label": "Arrière-plan des cartes" },
+      "color_border": { "label": "Couleur de bordure" },
+      "color_input_background": { "label": "Arrière-plan des champs" },
+      "color_jump_background": { "label": "Arrière-plan de la navigation" },
+      "content_header": { "content": "Affichage du contenu" },
+      "show_popular": { "label": "Afficher les recherches populaires" },
+      "show_faq": { "label": "Afficher les FAQs" },
+      "show_videos": { "label": "Afficher Getting Started" },
+      "show_tutorials": { "label": "Afficher Operation & Features" },
+      "show_troubleshooting": { "label": "Afficher Troubleshooting" },
+      "show_manuals": { "label": "Afficher User manual" },
+      "show_firmware": { "label": "Afficher Maintenance" },
+      "spacing_header": { "content": "Espacement" },
+      "content_width": { "label": "Largeur du contenu" },
+      "padding_top": { "label": "Marge supérieure" },
+      "padding_bottom": { "label": "Marge inférieure" }
     }
   }
 }

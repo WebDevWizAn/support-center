@@ -691,18 +691,30 @@ function getTableColumns(config: ContentTypeConfig): FieldConfig[] {
 }
 
 function listGridTemplate(columns: FieldConfig[]): string {
-  const flexibleColumns = columns.filter((col) => col.key !== "published");
-  const hasPublished = columns.some((col) => col.key === "published");
-  const tracks = ["max-content"];
+  const hasBody = columns.some((col) => BODY_COLUMN_KEYS.has(col.key));
+  const tracks = ["28px"];
 
-  flexibleColumns.forEach((col) => {
-    tracks.push(isFillColumn(col) ? "minmax(max-content, 1fr)" : "max-content");
+  columns.forEach((col) => {
+    if (col.key === "published") {
+      tracks.push("72px");
+      return;
+    }
+    if (BODY_COLUMN_KEYS.has(col.key)) {
+      tracks.push("minmax(0, 1fr)");
+      return;
+    }
+    if (isListLinkColumn(col)) {
+      tracks.push("minmax(0, 0.9fr)");
+      return;
+    }
+    if (col.key === "category") {
+      tracks.push("minmax(88px, 140px)");
+      return;
+    }
+    tracks.push(hasBody ? "minmax(120px, 22%)" : "minmax(0, 1fr)");
   });
 
-  if (hasPublished) {
-    tracks.push("max-content");
-  }
-  tracks.push("max-content");
+  tracks.push("minmax(132px, max-content)");
   return tracks.join(" ");
 }
 
@@ -1072,7 +1084,10 @@ export default function ContentManager({
                                 size="small"
                               ></s-thumbnail>
                             ) : null}
-                            <span className="content-sort-list__text">
+                            <span
+                              className="content-sort-list__text"
+                              title={getCellValue(entry, col, products, t)}
+                            >
                               {getCellValue(entry, col, products, t)}
                             </span>
                             {translating ? (
@@ -1096,12 +1111,18 @@ export default function ContentManager({
                             target="_blank"
                             onClick={(event) => event.stopPropagation()}
                           >
-                            <span className="content-sort-list__text">
+                            <span
+                              className="content-sort-list__text"
+                              title={getCellValue(entry, col, products, t)}
+                            >
                               {getCellValue(entry, col, products, t)}
                             </span>
                           </s-link>
                         ) : (
-                          <span className="content-sort-list__text">
+                          <span
+                            className="content-sort-list__text"
+                            title={getCellValue(entry, col, products, t)}
+                          >
                             {getCellValue(entry, col, products, t)}
                           </span>
                         )}

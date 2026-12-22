@@ -1,3 +1,7 @@
+{% doc %}
+  Maps product handles to titles for help-center search text.
+  @param {string} handles - Comma-separated product handles
+{% enddoc %}
 {%- liquid
   assign product_search_text = ''
   assign product_handles = handles | split: ','

@@ -21,6 +21,7 @@ function AppNav() {
     <s-app-nav>
       <s-link href="/app">{t("nav.dashboard")}</s-link>
       <s-link href="/app/categories">{t("nav.categories")}</s-link>
+      <s-link href="/app/import">{t("nav.import")}</s-link>
     </s-app-nav>
   );
 }
