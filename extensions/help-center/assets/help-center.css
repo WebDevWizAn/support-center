@@ -67,8 +67,7 @@
 .help-center__contact,
 .help-center__contact-grid,
 .help-center__product-tabs,
-.help-center__product-feature,
-.help-center__search-form {
+.help-center__product-feature {
   width: 100%;
   max-width: none;
 }
@@ -175,7 +174,9 @@
   display: flex;
   align-items: stretch;
   gap: 10px;
-  margin: 0;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
 }
 
 .help-center__search-field {
