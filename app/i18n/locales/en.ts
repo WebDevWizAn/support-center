@@ -18,7 +18,7 @@ export const en: MessageTree = {
     title: "Help Center",
     welcomeHeading: "Welcome to Support Center",
     welcomeBody:
-      "Select a product first, then manage its Getting Started, Operation & Features, Troubleshooting, Maintenance, FAQs, and User manual content.",
+      "Manage help content by product. Products are sorted by content count from high to low. Open a product to maintain Getting Started, Operation & Features, Troubleshooting, Maintenance, FAQs, and User manual.",
     overviewHeading: "Content Overview",
     totalEntries: "Total entries: {{count}}",
     entries: "{{count}} entries",
@@ -227,13 +227,13 @@ export const en: MessageTree = {
     },
   },
   products: {
-    intro: "Select a product to manage its help content.",
+    intro: "Select a product to manage its help content. Products are sorted by content count from high to low.",
     dashboardHeading: "Manage by product",
     contentCount: "{{count}} entries",
     contentDetail: "Content",
     manageProduct: "View content for {{name}}",
     searchLabel: "Search products",
-    searchPlaceholder: "Search by product name",
+    searchPlaceholder: "Search by product name or ID",
     noProducts: "This store has no products yet.",
     noMatches: "No matching products.",
     filteredHeading: "Managing content for {{name}}",
@@ -287,7 +287,7 @@ export const en: MessageTree = {
     title: "Import from Zendesk",
     open: "Open import",
     dashboardBody:
-      "Read Help Center articles with the Zendesk API and write them into this store's support content.",
+      "Read Help Center articles with the Zendesk API and write them into this store's support content. Images in those articles are uploaded to the store Files library and replaced with store CDN URLs.",
     connectionHeading: "Connect Zendesk",
     connectionBody:
       "Enter the Help Center URL, preview categories and articles, then map Zendesk products to store products. Public articles can be read without an access token.",
@@ -317,6 +317,7 @@ export const en: MessageTree = {
     mappingSelected: "Selected: {{title}} (ID {{id}})",
     mappingNoMatches: "No matching store products.",
     import: "Start import",
+    importProgress: "Importing {{done}} / {{total}}",
     resultHeading: "Import result",
     resultSummary:
       "Created {{created}}, updated {{updated}}, skipped {{skipped}}, failed {{failed}}, new tags {{categories}}.",
@@ -329,6 +330,7 @@ export const en: MessageTree = {
       notFound: "That Help Center could not be found. Check the URL and locale.",
       rateLimited: "Zendesk rate-limited the request. Try again shortly.",
       unmappedProducts: "Map these Zendesk products to store products first: {{products}}",
+      imageUploadFailed: "Images could not be uploaded to the store. Try again.",
       generic: "The Zendesk import could not be completed. Check the URL and try again.",
     },
   },

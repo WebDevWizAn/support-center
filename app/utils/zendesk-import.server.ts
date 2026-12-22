@@ -7,7 +7,16 @@ import type { StoreProduct } from "./products.shared";
 import {
   loadShopLocales,
   saveContentTranslation,
+  type ShopLocale,
 } from "./translations.server";
+import {
+  extractHtmlImageUrls,
+  rewriteHtmlImageUrls,
+} from "./html-images.shared";
+import {
+  ensureShopCdnImages,
+  loadImportedImageCache,
+} from "./shopify-files.server";
 import type {
   ZendeskArticle,
   ZendeskHelpCenterSnapshot,
@@ -44,6 +53,15 @@ export interface ZendeskImportResult {
   log: ZendeskImportLogItem[];
 }
 
+export interface ZendeskImportBatchResult {
+  result: ZendeskImportResult;
+  nextOffset: number;
+  done: boolean;
+  total: number;
+}
+
+export const ZENDESK_IMPORT_BATCH_SIZE = 4;
+
 interface MappedEntry {
   contentKey: ZendeskImportContentKey;
   handle: string;
@@ -62,6 +80,8 @@ const IMPORTABLE_KEYS: ZendeskImportContentKey[] = [
   "troubleshooting",
   "manual",
 ];
+
+const HTML_FIELD_KEYS = ["answer_html", "body", "body_html"] as const;
 
 function decodeHtml(value: string): string {
   return value
@@ -474,32 +494,120 @@ async function ensureCategories(
   return created;
 }
 
-async function mapPool<T>(
-  items: T[],
-  limit: number,
-  worker: (item: T) => Promise<void>,
-): Promise<void> {
-  let nextIndex = 0;
+async function rewriteEntryImages(
+  admin: AdminApiContext,
+  entry: MappedEntry,
+  origin: string,
+  imageCache: Map<string, string>,
+): Promise<Record<string, string>> {
+  const fields = { ...entry.fields };
+  const sourceUrls = HTML_FIELD_KEYS.flatMap((key) =>
+    fields[key] ? extractHtmlImageUrls(fields[key], origin) : [],
+  );
 
-  async function run(): Promise<void> {
-    while (nextIndex < items.length) {
-      const current = nextIndex;
-      nextIndex += 1;
-      await worker(items[current]);
+  if (sourceUrls.length === 0) {
+    return fields;
+  }
+
+  const urlMap = await ensureShopCdnImages(admin, sourceUrls, imageCache);
+  for (const key of HTML_FIELD_KEYS) {
+    if (fields[key]) {
+      fields[key] = rewriteHtmlImageUrls(fields[key], urlMap, origin);
     }
   }
 
-  await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, () => run()),
-  );
+  return fields;
 }
 
-export async function importZendeskHelpCenter(
+async function writeMappedEntry(
+  admin: AdminApiContext,
+  entry: MappedEntry,
+  products: StoreProduct[],
+  productMap: Record<string, string>,
+  localeByBase: Map<string, ShopLocale>,
+  origin: string,
+  imageCache: Map<string, string>,
+): Promise<ZendeskImportLogItem> {
+  const config = getLocalizedContentType(entry.contentKey, "en");
+  const productHandle = matchProductHandle(
+    entry.productName,
+    products,
+    productMap,
+  );
+
+  try {
+    const rewrittenFields = await rewriteEntryImages(
+      admin,
+      entry,
+      origin,
+      imageCache,
+    );
+    const fields = Object.entries({
+      ...rewrittenFields,
+      product_model: productHandle,
+    }).map(([key, value]) => ({ key, value }));
+
+    const result = await upsertMetaobjectFields(
+      admin,
+      config.metaobjectType,
+      entry.handle,
+      fields,
+    );
+
+    if (entry.translations) {
+      for (const [language, values] of Object.entries(entry.translations)) {
+        const shopLocale = localeByBase.get(language);
+        if (!shopLocale || shopLocale.primary) continue;
+        await saveContentTranslation(
+          admin,
+          result.entry.id,
+          shopLocale.locale,
+          entry.contentKey,
+          values,
+        );
+      }
+    }
+
+    return {
+      status: result.created ? "created" : "updated",
+      type: entry.contentKey,
+      title: entry.title,
+      handle: entry.handle,
+    };
+  } catch (error) {
+    return {
+      status: "failed",
+      type: entry.contentKey,
+      title: entry.title,
+      handle: entry.handle,
+      message: error instanceof Error ? error.message : "import_failed",
+    };
+  }
+}
+
+function summarizeImportLog(
+  log: ZendeskImportLogItem[],
+  skipped: number,
+  categoriesCreated: number,
+): ZendeskImportResult {
+  return {
+    created: log.filter((item) => item.status === "created").length,
+    updated: log.filter((item) => item.status === "updated").length,
+    skipped,
+    failed: log.filter((item) => item.status === "failed").length,
+    categoriesCreated,
+    log,
+  };
+}
+
+export async function importZendeskHelpCenterBatch(
   admin: AdminApiContext,
   snapshot: ZendeskHelpCenterSnapshot,
   productMap: Record<string, string>,
   products: StoreProduct[],
-): Promise<ZendeskImportResult> {
+  offset: number,
+  batchSize = ZENDESK_IMPORT_BATCH_SIZE,
+): Promise<ZendeskImportBatchResult> {
   const mapped = mapSnapshot(snapshot);
   const missingProducts = mapped.products.filter(
     (name) => !matchProductHandle(name, products, productMap),
@@ -509,89 +617,98 @@ export async function importZendeskHelpCenter(
     throw new Error(`unmapped_products:${missingProducts.join("|")}`);
   }
 
-  const tagNames = [
-    ...new Set(mapped.entries.map((entry) => entry.category).filter(Boolean)),
-  ];
-  const categoriesCreated = await ensureCategories(admin, tagNames);
+  const safeOffset = Math.max(0, offset);
+  const safeBatchSize = Math.max(1, batchSize);
+  let categoriesCreated = 0;
+
+  if (safeOffset === 0) {
+    const tagNames = [
+      ...new Set(mapped.entries.map((entry) => entry.category).filter(Boolean)),
+    ];
+    categoriesCreated = await ensureCategories(admin, tagNames);
+  }
+
   const locales = await loadShopLocales(admin);
   const localeByBase = new Map(
     locales.map((locale) => [locale.locale.toLowerCase().split("-")[0], locale]),
   );
+  const slice = mapped.entries.slice(safeOffset, safeOffset + safeBatchSize);
+  const log: ZendeskImportLogItem[] =
+    safeOffset === 0 ? [...mapped.skipped] : [];
+  const imageCache = slice.some((entry) =>
+    HTML_FIELD_KEYS.some(
+      (key) =>
+        entry.fields[key] &&
+        extractHtmlImageUrls(entry.fields[key], snapshot.origin).length > 0,
+    ),
+  )
+    ? await loadImportedImageCache(admin)
+    : new Map<string, string>();
 
-  const log: ZendeskImportLogItem[] = [...mapped.skipped];
-  let created = 0;
-  let updated = 0;
-  let failed = 0;
-
-  await mapPool(mapped.entries, 3, async (entry) => {
-    const config = getLocalizedContentType(entry.contentKey, "en");
-    const productHandle = matchProductHandle(
-      entry.productName,
-      products,
-      productMap,
-    );
-    const fields = Object.entries({
-      ...entry.fields,
-      product_model: productHandle,
-    }).map(([key, value]) => ({ key, value }));
-
-    try {
-      const result = await upsertMetaobjectFields(
+  for (const entry of slice) {
+    log.push(
+      await writeMappedEntry(
         admin,
-        config.metaobjectType,
-        entry.handle,
-        fields,
-      );
+        entry,
+        products,
+        productMap,
+        localeByBase,
+        snapshot.origin,
+        imageCache,
+      ),
+    );
+  }
 
-      if (entry.translations) {
-        for (const [language, values] of Object.entries(entry.translations)) {
-          const shopLocale = localeByBase.get(language);
-          if (!shopLocale || shopLocale.primary) continue;
-          await saveContentTranslation(
-            admin,
-            result.entry.id,
-            shopLocale.locale,
-            entry.contentKey,
-            values,
-          );
-        }
-      }
-
-      if (result.created) {
-        created += 1;
-        log.push({
-          status: "created",
-          type: entry.contentKey,
-          title: entry.title,
-          handle: entry.handle,
-        });
-      } else {
-        updated += 1;
-        log.push({
-          status: "updated",
-          type: entry.contentKey,
-          title: entry.title,
-          handle: entry.handle,
-        });
-      }
-    } catch (error) {
-      failed += 1;
-      log.push({
-        status: "failed",
-        type: entry.contentKey,
-        title: entry.title,
-        handle: entry.handle,
-        message: error instanceof Error ? error.message : "import_failed",
-      });
-    }
-  });
+  const nextOffset = safeOffset + slice.length;
 
   return {
-    created,
-    updated,
-    skipped: mapped.skipped.length,
-    failed,
-    categoriesCreated,
-    log,
+    result: summarizeImportLog(
+      log,
+      safeOffset === 0 ? mapped.skipped.length : 0,
+      categoriesCreated,
+    ),
+    nextOffset,
+    done: nextOffset >= mapped.entries.length,
+    total: mapped.entries.length,
   };
+}
+
+export async function importZendeskHelpCenter(
+  admin: AdminApiContext,
+  snapshot: ZendeskHelpCenterSnapshot,
+  productMap: Record<string, string>,
+  products: StoreProduct[],
+): Promise<ZendeskImportResult> {
+  const mapped = mapSnapshot(snapshot);
+  const aggregate: ZendeskImportResult = {
+    created: 0,
+    updated: 0,
+    skipped: 0,
+    failed: 0,
+    categoriesCreated: 0,
+    log: [],
+  };
+
+  for (
+    let offset = 0;
+    offset < mapped.entries.length || offset === 0;
+    offset += ZENDESK_IMPORT_BATCH_SIZE
+  ) {
+    const batch = await importZendeskHelpCenterBatch(
+      admin,
+      snapshot,
+      productMap,
+      products,
+      offset,
+    );
+    aggregate.created += batch.result.created;
+    aggregate.updated += batch.result.updated;
+    aggregate.skipped += batch.result.skipped;
+    aggregate.failed += batch.result.failed;
+    aggregate.categoriesCreated += batch.result.categoriesCreated;
+    aggregate.log.push(...batch.result.log);
+    if (batch.done) break;
+  }
+
+  return aggregate;
 }

@@ -50,18 +50,24 @@ export function toProductCards(
   products: StoreProduct[],
   groups: ContentGroup[],
 ): ProductCardData[] {
-  return products.map((product) => ({
-    id: product.id,
-    title: product.title,
-    handle: product.handle,
-    imageUrl: product.imageUrl ?? "",
-    contentCount: groups.reduce(
-      (sum, group) =>
-        sum +
-        group.entries.filter((entry) =>
-          entryIncludesProduct(entry.fields.product_model ?? "", product),
-        ).length,
-      0,
-    ),
-  }));
+  return products
+    .map((product) => ({
+      id: product.id,
+      title: product.title,
+      handle: product.handle,
+      imageUrl: product.imageUrl ?? "",
+      contentCount: groups.reduce(
+        (sum, group) =>
+          sum +
+          group.entries.filter((entry) =>
+            entryIncludesProduct(entry.fields.product_model ?? "", product),
+          ).length,
+        0,
+      ),
+    }))
+    .sort(
+      (left, right) =>
+        right.contentCount - left.contentCount ||
+        left.title.localeCompare(right.title),
+    );
 }

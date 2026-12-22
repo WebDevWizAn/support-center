@@ -15,16 +15,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const locale = getSessionLocale(session, request);
 
   const { products, groups } = await loadProductContent(admin, locale);
-  const counts = groups.map((group) => ({
-    key: group.key,
-    heading: group.heading,
-    description: group.description,
-    count: group.entries.length,
-  }));
-  const totalEntries = counts.reduce((sum, item) => sum + item.count, 0);
+  const totalEntries = groups.reduce(
+    (sum, group) => sum + group.entries.length,
+    0,
+  );
 
   return {
-    counts,
     totalEntries,
     productCards: toProductCards(products, groups),
     locale,
@@ -32,63 +28,28 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 export default function Dashboard() {
-  const { counts, totalEntries, productCards } = useLoaderData<typeof loader>();
+  const { totalEntries, productCards } = useLoaderData<typeof loader>();
   const { t } = useI18n();
   const navigate = useNavigate();
 
   return (
     <s-page heading={t("dashboard.title")} inlineSize="large">
+      <s-section heading={t("products.dashboardHeading")}>
+        <s-stack gap="base">
+          <s-paragraph>{t("products.intro")}</s-paragraph>
+          <s-text tone="neutral">
+            {t("dashboard.totalEntries", { count: totalEntries })}
+          </s-text>
+          <ProductCardGrid products={productCards} />
+        </s-stack>
+      </s-section>
+
       <s-section heading={t("zendeskImport.title")}>
         <s-stack gap="base">
           <s-paragraph>{t("zendeskImport.dashboardBody")}</s-paragraph>
           <s-button variant="primary" onClick={() => navigate("/app/import")}>
             {t("zendeskImport.open")}
           </s-button>
-        </s-stack>
-      </s-section>
-
-      <s-section heading={t("dashboard.overviewHeading")}>
-        <s-stack gap="base">
-          <s-paragraph>{t("dashboard.welcomeBody")}</s-paragraph>
-          <s-text tone="neutral">
-            {t("dashboard.totalEntries", { count: totalEntries })}
-          </s-text>
-          <s-grid
-            gridTemplateColumns="repeat(auto-fit, minmax(240px, 1fr))"
-            gap="base"
-          >
-            {counts.map((item) => (
-              <s-box
-                key={item.key}
-                background="subdued"
-                borderWidth="base"
-                borderColor="base"
-                borderRadius="base"
-                padding="base"
-              >
-                <s-stack gap="small">
-                  <s-stack
-                    direction="inline"
-                    justifyContent="space-between"
-                    alignItems="center"
-                  >
-                    <s-heading>{item.heading}</s-heading>
-                    <s-badge>
-                      {t("dashboard.entries", { count: item.count })}
-                    </s-badge>
-                  </s-stack>
-                  <s-paragraph>{item.description}</s-paragraph>
-                </s-stack>
-              </s-box>
-            ))}
-          </s-grid>
-        </s-stack>
-      </s-section>
-
-      <s-section heading={t("products.dashboardHeading")}>
-        <s-stack gap="base">
-          <s-paragraph>{t("products.intro")}</s-paragraph>
-          <ProductCardGrid products={productCards} />
         </s-stack>
       </s-section>
 

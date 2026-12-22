@@ -1,5 +1,8 @@
 import { useState } from "react";
-import type { ProductCardData } from "../utils/products.shared";
+import {
+  productMatchesSearch,
+  type ProductCardData,
+} from "../utils/products.shared";
 import { productContentPath } from "../utils/product-content.shared";
 import { useI18n } from "../i18n/use-i18n";
 
@@ -18,9 +21,7 @@ export default function ProductCardGrid({
   const [query, setQuery] = useState("");
   const normalizedQuery = query.trim().toLowerCase();
   const visibleProducts = normalizedQuery
-    ? products.filter((product) =>
-        `${product.title} ${product.handle}`.toLowerCase().includes(normalizedQuery),
-      )
+    ? products.filter((product) => productMatchesSearch(product, query))
     : products;
 
   if (products.length === 0) {
@@ -29,7 +30,7 @@ export default function ProductCardGrid({
 
   return (
     <s-stack gap="base">
-      <s-text-field
+      <s-search-field
         label={t("products.searchLabel")}
         labelAccessibilityVisibility="exclusive"
         placeholder={t("products.searchPlaceholder")}
@@ -37,7 +38,10 @@ export default function ProductCardGrid({
         onInput={(event) => {
           setQuery((event.currentTarget as FieldElement).value ?? "");
         }}
-      />
+        onChange={(event) => {
+          setQuery((event.currentTarget as FieldElement).value ?? "");
+        }}
+      ></s-search-field>
       {visibleProducts.length === 0 ? (
         <s-text tone="neutral">{t("products.noMatches")}</s-text>
       ) : (

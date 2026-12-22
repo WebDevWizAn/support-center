@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
@@ -14,8 +14,10 @@ import ProductMappingField from "../components/ProductMappingField";
 import { listStoreProducts } from "../utils/products.server";
 import { loadZendeskHelpCenter } from "../utils/zendesk.server";
 import {
-  importZendeskHelpCenter,
+  importZendeskHelpCenterBatch,
   previewZendeskImport,
+  ZENDESK_IMPORT_BATCH_SIZE,
+  type ZendeskImportBatchResult,
   type ZendeskImportResult,
   type ZendeskPreviewSummary,
 } from "../utils/zendesk-import.server";
@@ -98,18 +100,21 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       const products = await listStoreProducts(admin);
       const rawMap = String(formData.get("productMap") ?? "{}");
       const productMap = JSON.parse(rawMap) as Record<string, string>;
-      const result = await importZendeskHelpCenter(
+      const offset = Number(formData.get("offset") ?? "0");
+      const batch = await importZendeskHelpCenterBatch(
         admin,
         snapshot,
         productMap,
         products,
+        Number.isFinite(offset) ? offset : 0,
+        ZENDESK_IMPORT_BATCH_SIZE,
       );
 
       return {
         ok: true as const,
         intent: "import" as const,
         preview: previewZendeskImport(snapshot),
-        result,
+        batch,
       };
     }
 
@@ -121,6 +126,31 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     };
   }
 };
+
+function emptyImportResult(): ZendeskImportResult {
+  return {
+    created: 0,
+    updated: 0,
+    skipped: 0,
+    failed: 0,
+    categoriesCreated: 0,
+    log: [],
+  };
+}
+
+function mergeImportResult(
+  current: ZendeskImportResult,
+  batch: ZendeskImportBatchResult,
+): ZendeskImportResult {
+  return {
+    created: current.created + batch.result.created,
+    updated: current.updated + batch.result.updated,
+    skipped: current.skipped + batch.result.skipped,
+    failed: current.failed + batch.result.failed,
+    categoriesCreated: current.categoriesCreated + batch.result.categoriesCreated,
+    log: [...current.log, ...batch.result.log],
+  };
+}
 
 function defaultProductMap(
   zendeskProducts: string[],
@@ -147,19 +177,29 @@ export default function ZendeskImportPage() {
   const { products, defaultUrl, defaultLocale, hasEnvToken } =
     useLoaderData<typeof loader>();
   const { t } = useI18n();
-  const fetcher = useFetcher<typeof action>();
+  const previewFetcher = useFetcher<typeof action>();
+  const importFetcher = useFetcher<typeof action>();
   const [helpCenterUrl, setHelpCenterUrl] = useState(defaultUrl);
   const [zendeskLocale, setZendeskLocale] = useState(defaultLocale);
   const [accessToken, setAccessToken] = useState("");
   const [productMap, setProductMap] = useState<Record<string, string>>({});
+  const [importOffset, setImportOffset] = useState<number | null>(null);
+  const [importProgress, setImportProgress] = useState({ done: 0, total: 0 });
+  const [result, setResult] = useState<ZendeskImportResult | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const submittedOffset = useRef<number | null>(null);
+  const aggregateResult = useRef<ZendeskImportResult>(emptyImportResult());
 
-  const busy = fetcher.state !== "idle";
-  const data = fetcher.data;
+  const previewBusy = previewFetcher.state !== "idle";
+  const importing = importOffset !== null;
+  const previewData = previewFetcher.data;
   const preview: ZendeskPreviewSummary | null =
-    data && data.ok && "preview" in data ? data.preview : null;
-  const result: ZendeskImportResult | null =
-    data && data.ok && "result" in data ? data.result ?? null : null;
-  const error = data && !data.ok ? data.error : null;
+    previewData && previewData.ok && "preview" in previewData
+      ? previewData.preview
+      : null;
+  const error =
+    importError ??
+    (previewData && !previewData.ok ? previewData.error : null);
 
   const mapping = useMemo(() => {
     if (!preview) return productMap;
@@ -167,15 +207,81 @@ export default function ZendeskImportPage() {
     return { ...defaults, ...productMap };
   }, [preview, productMap, products]);
 
-  const submit = (intent: "preview" | "import") => {
+  const buildFormData = (intent: "preview" | "import", offset = 0) => {
     const formData = new FormData();
     formData.set("intent", intent);
     formData.set("helpCenterUrl", helpCenterUrl);
     formData.set("zendeskLocale", zendeskLocale);
     formData.set("accessToken", accessToken);
     formData.set("productMap", JSON.stringify(mapping));
-    fetcher.submit(formData, { method: "post" });
+    formData.set("offset", String(offset));
+    return formData;
   };
+
+  const submitPreview = () => {
+    previewFetcher.submit(buildFormData("preview"), { method: "post" });
+  };
+
+  const startImport = () => {
+    aggregateResult.current = emptyImportResult();
+    submittedOffset.current = null;
+    setResult(null);
+    setImportError(null);
+    setImportProgress({ done: 0, total: 0 });
+    setImportOffset(0);
+  };
+
+  useEffect(() => {
+    if (importOffset === null || importFetcher.state !== "idle") return;
+
+    const data = importFetcher.data;
+    if (
+      data &&
+      submittedOffset.current === importOffset &&
+      data.ok &&
+      data.intent === "import"
+    ) {
+      const merged = mergeImportResult(aggregateResult.current, data.batch);
+      aggregateResult.current = merged;
+      submittedOffset.current = null;
+      setImportProgress({
+        done: data.batch.nextOffset,
+        total: data.batch.total,
+      });
+
+      if (data.batch.done) {
+        setResult(merged);
+        setImportOffset(null);
+        return;
+      }
+
+      setImportOffset(data.batch.nextOffset);
+      return;
+    }
+
+    if (data && submittedOffset.current === importOffset && !data.ok) {
+      submittedOffset.current = null;
+      setImportError(data.error);
+      setImportOffset(null);
+      return;
+    }
+
+    if (submittedOffset.current === importOffset) return;
+
+    submittedOffset.current = importOffset;
+    importFetcher.submit(buildFormData("import", importOffset), {
+      method: "post",
+    });
+  }, [
+    importOffset,
+    importFetcher,
+    importFetcher.state,
+    importFetcher.data,
+    helpCenterUrl,
+    zendeskLocale,
+    accessToken,
+    mapping,
+  ]);
 
   return (
     <s-page heading={t("zendeskImport.title")}>
@@ -214,8 +320,9 @@ export default function ZendeskImportPage() {
           ></s-password-field>
           <s-button
             variant="secondary"
-            loading={busy && fetcher.formData?.get("intent") === "preview"}
-            onClick={() => submit("preview")}
+            loading={previewBusy}
+            disabled={importing}
+            onClick={() => submitPreview()}
           >
             {t("zendeskImport.preview")}
           </s-button>
@@ -287,10 +394,19 @@ export default function ZendeskImportPage() {
               </s-stack>
             ) : null}
 
+            {importing ? (
+              <s-paragraph>
+                {t("zendeskImport.importProgress", {
+                  done: importProgress.done,
+                  total: importProgress.total || preview.articleCount,
+                })}
+              </s-paragraph>
+            ) : null}
             <s-button
               variant="primary"
-              loading={busy && fetcher.formData?.get("intent") === "import"}
-              onClick={() => submit("import")}
+              loading={importing}
+              disabled={importing}
+              onClick={() => startImport()}
             >
               {t("zendeskImport.import")}
             </s-button>
@@ -320,7 +436,11 @@ export default function ZendeskImportPage() {
                   .slice(0, 20)
                   .map((item) => (
                     <s-list-item key={`${item.handle}-${item.status}`}>
-                      {item.title}: {item.message}
+                      {item.title}:{" "}
+                      {item.message === "image_upload_failed" ||
+                      item.message === "image_upload_timeout"
+                        ? t("zendeskImport.errors.imageUploadFailed")
+                        : item.message}
                     </s-list-item>
                   ))}
               </s-unordered-list>

@@ -18,7 +18,7 @@ export const zhCN: MessageTree = {
     title: "帮助中心",
     welcomeHeading: "欢迎使用帮助中心",
     welcomeBody:
-      "先选择产品，再管理这个产品的 Getting Started、Operation & Features、Troubleshooting、Maintenance、FAQs 和 User manual。",
+      "按产品管理帮助内容。产品按内容数量从多到少排列，点进产品后可维护 Getting Started、Operation & Features、Troubleshooting、Maintenance、FAQs 和 User manual。",
     overviewHeading: "内容概览",
     totalEntries: "总条目数：{{count}}",
     entries: "{{count}} 条",
@@ -223,13 +223,13 @@ export const zhCN: MessageTree = {
     },
   },
   products: {
-    intro: "选择一个产品，管理它的帮助内容。",
+    intro: "选择一个产品，管理它的帮助内容。列表按内容数量从多到少排列。",
     dashboardHeading: "按产品管理",
     contentCount: "{{count}} 条内容",
     contentDetail: "内容详情",
     manageProduct: "查看{{name}}的内容",
     searchLabel: "搜索产品",
-    searchPlaceholder: "按产品名称搜索",
+    searchPlaceholder: "按产品名称或 ID 搜索",
     noProducts: "店铺里还没有产品。",
     noMatches: "没有匹配的产品。",
     filteredHeading: "正在管理 {{name}} 的内容",
@@ -283,7 +283,7 @@ export const zhCN: MessageTree = {
     title: "从 Zendesk 导入",
     open: "打开导入",
     dashboardBody:
-      "按 Zendesk Help Center API 分页读取知识库文章，并写入当前店铺的帮助中心内容。",
+      "按 Zendesk Help Center API 分页读取知识库文章，并写入当前店铺的帮助中心内容。文章中的图片会上传到店铺文件库，并替换为店铺 CDN 链接。",
     connectionHeading: "连接 Zendesk",
     connectionBody:
       "填写 Help Center 地址后先预览分类和文章，再把 Zendesk 产品映射到店铺商品。公开文章可不填访问令牌。",
@@ -313,6 +313,7 @@ export const zhCN: MessageTree = {
     mappingSelected: "已选择：{{title}}（ID {{id}}）",
     mappingNoMatches: "没有匹配的店铺商品。",
     import: "开始导入",
+    importProgress: "正在导入 {{done}} / {{total}}",
     resultHeading: "导入结果",
     resultSummary:
       "新建 {{created}} 条，更新 {{updated}} 条，跳过 {{skipped}} 条，失败 {{failed}} 条，新增标签 {{categories}} 个。",
@@ -325,6 +326,7 @@ export const zhCN: MessageTree = {
       notFound: "找不到该 Help Center，请检查地址和语言。",
       rateLimited: "Zendesk 请求过于频繁，请稍后再试。",
       unmappedProducts: "请先为这些 Zendesk 产品选择店铺商品：{{products}}",
+      imageUploadFailed: "图片上传到店铺失败，请重试。",
       generic: "无法完成 Zendesk 导入，请检查地址后重试。",
     },
   },
