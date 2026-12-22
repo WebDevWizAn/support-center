@@ -1,6 +1,6 @@
 const API_VERSION = "2026-10";
 
-const product = {key: "product_model", input: "products", label: "适用产品"};
+const product = {key: "products", input: "products", label: "适用产品"};
 const category = {key: "category", input: "category", label: "标签"};
 const sort = {key: "sort_order", input: "number", label: "排序"};
 const published = {key: "published", input: "boolean", label: "发布"};

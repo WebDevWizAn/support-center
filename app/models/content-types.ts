@@ -58,7 +58,7 @@ interface ContentTypeDefinition {
 
 const SHARED_FIELDS = {
   category: { key: "category", inputType: "category" as const },
-  productModel: { key: "product_model", inputType: "products" as const },
+  productModel: { key: "products", inputType: "products" as const },
   sortOrder: { key: "sort_order", inputType: "number" as const },
   published: { key: "published", inputType: "boolean" as const },
 };

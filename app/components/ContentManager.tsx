@@ -14,6 +14,8 @@ import type { StoreProduct } from "../utils/products.shared";
 import {
   entryIncludesProduct,
   getProductTitles,
+  PRODUCT_FIELD_KEY,
+  productAssociationValue,
 } from "../utils/products.shared";
 import {
   formatCategoryTags,
@@ -669,7 +671,7 @@ function getTableColumns(config: ContentTypeConfig): FieldConfig[] {
     addedKeys.add(field.key);
   }
 
-  const skipKeys = new Set(["sort_order", "published", "product_model", "category"]);
+  const skipKeys = new Set(["sort_order", "published", PRODUCT_FIELD_KEY, "product_model", "category"]);
   for (const field of config.fields) {
     if (addedKeys.has(field.key) || skipKeys.has(field.key)) continue;
     if (columns.length >= 4) break;
@@ -755,7 +757,7 @@ export default function ContentManager({
     };
 
     return entries.filter((entry) =>
-      entryIncludesProduct(entry.fields.product_model ?? "", product),
+      entryIncludesProduct(productAssociationValue(entry.fields), product),
     );
   }, [entries, filteredProduct, presetProduct]);
 
@@ -808,9 +810,9 @@ export default function ContentManager({
     const values = emptyValues(config);
     if (
       presetProduct &&
-      config.fields.some((field) => field.key === "product_model")
+      config.fields.some((field) => field.key === PRODUCT_FIELD_KEY)
     ) {
-      values.product_model = presetProduct;
+      values[PRODUCT_FIELD_KEY] = presetProduct;
     }
     if (config.fields.some((field) => field.key === "sort_order")) {
       values.sort_order = String(nextSortOrder(entries));
@@ -825,9 +827,9 @@ export default function ContentManager({
     const values = valuesFromEntry(config, entry);
     if (
       presetProduct &&
-      config.fields.some((field) => field.key === "product_model")
+      config.fields.some((field) => field.key === PRODUCT_FIELD_KEY)
     ) {
-      values.product_model = presetProduct;
+      values[PRODUCT_FIELD_KEY] = presetProduct;
     }
     setModalMode("edit");
     setEditingId(entry.id);
@@ -850,9 +852,9 @@ export default function ContentManager({
     const values = { ...formValues };
     if (
       presetProduct &&
-      config.fields.some((field) => field.key === "product_model")
+      config.fields.some((field) => field.key === PRODUCT_FIELD_KEY)
     ) {
-      values.product_model = presetProduct;
+      values[PRODUCT_FIELD_KEY] = presetProduct;
     }
 
     if (modalMode === "create") {

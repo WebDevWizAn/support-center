@@ -177,6 +177,10 @@ export const zhCN: MessageTree = {
       label: "适用产品",
       placeholder: "从店铺产品列表中选择",
     },
+    products: {
+      label: "适用产品",
+      placeholder: "从店铺产品列表中选择",
+    },
     sort_order: {
       label: "排序",
       placeholder: "0",

@@ -37,8 +37,12 @@ name = "Tag"
 type = "single_line_text_field"
 
 [metaobjects.app.faq.fields.product_model]
-name = "Product Model"
+name = "Legacy Product Model"
 type = "single_line_text_field"
+
+[metaobjects.app.faq.fields.products]
+name = "Product Model"
+type = "list.product_reference"
 
 [metaobjects.app.faq.fields.sort_order]
 name = "Sort Order"
@@ -81,8 +85,12 @@ name = "Tag"
 type = "single_line_text_field"
 
 [metaobjects.app.video_tutorial.fields.product_model]
-name = "Product Model"
+name = "Legacy Product Model"
 type = "single_line_text_field"
+
+[metaobjects.app.video_tutorial.fields.products]
+name = "Product Model"
+type = "list.product_reference"
 
 [metaobjects.app.video_tutorial.fields.sort_order]
 name = "Sort Order"
@@ -117,8 +125,12 @@ name = "Tag"
 type = "single_line_text_field"
 
 [metaobjects.app.tutorial.fields.product_model]
-name = "Product Model"
+name = "Legacy Product Model"
 type = "single_line_text_field"
+
+[metaobjects.app.tutorial.fields.products]
+name = "Product Model"
+type = "list.product_reference"
 
 [metaobjects.app.tutorial.fields.sort_order]
 name = "Sort Order"
@@ -161,8 +173,12 @@ name = "Tag"
 type = "single_line_text_field"
 
 [metaobjects.app.manual.fields.product_model]
-name = "Product Model"
+name = "Legacy Product Model"
 type = "single_line_text_field"
+
+[metaobjects.app.manual.fields.products]
+name = "Product Model"
+type = "list.product_reference"
 
 [metaobjects.app.manual.fields.sort_order]
 name = "Sort Order"
@@ -212,8 +228,12 @@ name = "Compatible Products"
 type = "multi_line_text_field"
 
 [metaobjects.app.firmware.fields.product_model]
-name = "Product Model"
+name = "Legacy Product Model"
 type = "single_line_text_field"
+
+[metaobjects.app.firmware.fields.products]
+name = "Product Model"
+type = "list.product_reference"
 
 [metaobjects.app.firmware.fields.sort_order]
 name = "Sort Order"
@@ -251,8 +271,12 @@ name = "Tag"
 type = "single_line_text_field"
 
 [metaobjects.app.troubleshooting.fields.product_model]
-name = "Product Model"
+name = "Legacy Product Model"
 type = "single_line_text_field"
+
+[metaobjects.app.troubleshooting.fields.products]
+name = "Product Model"
+type = "list.product_reference"
 
 [metaobjects.app.troubleshooting.fields.sort_order]
 name = "Sort Order"

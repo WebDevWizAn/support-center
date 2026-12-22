@@ -6,8 +6,13 @@ import {
   type ContentTypeKey,
 } from "../models/content-types";
 import { listMetaobjects, type MetaobjectEntry } from "./metaobjects.server";
+import { migrateLegacyProductAssociations } from "./product-association.server";
 import { listStoreProducts, type StoreProduct } from "./products.server";
-import { entryIncludesProduct, type ProductCardData } from "./products.shared";
+import {
+  entryIncludesProduct,
+  productAssociationValue,
+  type ProductCardData,
+} from "./products.shared";
 
 export interface ContentGroup {
   key: ContentTypeKey;
@@ -43,6 +48,12 @@ export async function loadProductContent(
     ),
   ]);
 
+  await migrateLegacyProductAssociations(
+    admin,
+    products,
+    groups.flatMap((group) => group.entries),
+  );
+
   return { products, groups };
 }
 
@@ -60,7 +71,7 @@ export function toProductCards(
         (sum, group) =>
           sum +
           group.entries.filter((entry) =>
-            entryIncludesProduct(entry.fields.product_model ?? "", product),
+            entryIncludesProduct(productAssociationValue(entry.fields), product),
           ).length,
         0,
       ),

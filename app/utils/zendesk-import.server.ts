@@ -3,7 +3,10 @@ import type { ContentTypeKey } from "../models/content-types";
 import { getLocalizedContentType, slugifyHandle } from "../models/content-types";
 import { serializeCategoryTags } from "./category-tags.shared";
 import { listMetaobjects, upsertMetaobjectFields } from "./metaobjects.server";
-import type { StoreProduct } from "./products.shared";
+import {
+  PRODUCT_FIELD_KEY,
+  type StoreProduct,
+} from "./products.shared";
 import {
   loadShopLocales,
   saveContentTranslation,
@@ -544,7 +547,7 @@ async function writeMappedEntry(
     );
     const fields = Object.entries({
       ...rewrittenFields,
-      product_model: productHandle,
+      [PRODUCT_FIELD_KEY]: productHandle,
     }).map(([key, value]) => ({ key, value }));
 
     const result = await upsertMetaobjectFields(

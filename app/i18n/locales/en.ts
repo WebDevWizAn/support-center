@@ -181,6 +181,10 @@ export const en: MessageTree = {
       label: "Products",
       placeholder: "Select applicable products",
     },
+    products: {
+      label: "Products",
+      placeholder: "Select applicable products",
+    },
     sort_order: {
       label: "Sort Order",
       placeholder: "0",

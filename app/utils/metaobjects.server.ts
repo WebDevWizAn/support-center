@@ -3,19 +3,37 @@ import type { Translator } from "../i18n/types";
 import type { ContentTypeConfig } from "../models/content-types";
 import { slugifyHandle } from "../models/content-types";
 import { toRichTextFieldValue } from "./rich-text.shared";
+import { listStoreProducts } from "./products.server";
+import {
+  encodeProductReferenceValue,
+  formatProductHandles,
+  isProductGid,
+  LEGACY_PRODUCT_FIELD_KEY,
+  parseProductTokens,
+  PRODUCT_FIELD_KEY,
+} from "./products.shared";
 
 export interface MetaobjectEntry {
   id: string;
   handle: string;
   updatedAt: string;
   fields: Record<string, string>;
+  productIds?: string[];
   translationStatus?: "translated" | "missing";
+}
+
+interface GraphqlProductReference {
+  id?: string | null;
+  handle?: string | null;
 }
 
 interface GraphqlField {
   key: string;
   value: string | null;
   jsonValue: unknown;
+  references?: {
+    nodes?: Array<GraphqlProductReference | null> | null;
+  } | null;
 }
 
 interface GraphqlMetaobjectNode {
@@ -24,6 +42,20 @@ interface GraphqlMetaobjectNode {
   updatedAt: string;
   fields: GraphqlField[];
 }
+
+const METAOBJECT_FIELDS_SELECTION = `
+  key
+  value
+  jsonValue
+  references(first: 50) {
+    nodes {
+      ... on Product {
+        id
+        handle
+      }
+    }
+  }
+`;
 
 function fieldValue(field: GraphqlField): string {
   if (field.value != null && field.value !== "") {
@@ -41,11 +73,43 @@ function fieldValue(field: GraphqlField): string {
   return JSON.stringify(field.jsonValue);
 }
 
+function referencedProducts(field: GraphqlField): GraphqlProductReference[] {
+  return (field.references?.nodes ?? []).filter(
+    (node): node is GraphqlProductReference => Boolean(node?.id || node?.handle),
+  );
+}
+
 function normalizeMetaobject(node: GraphqlMetaobjectNode): MetaobjectEntry {
   const fields: Record<string, string> = {};
+  let productIds: string[] = [];
 
   for (const field of node.fields) {
+    if (field.key === PRODUCT_FIELD_KEY) {
+      const references = referencedProducts(field);
+      productIds = references
+        .map((product) => product.id ?? "")
+        .filter(Boolean);
+      const handles = references
+        .map((product) => product.handle ?? "")
+        .filter(Boolean);
+
+      if (handles.length > 0) {
+        fields[PRODUCT_FIELD_KEY] = formatProductHandles(handles);
+      } else if (productIds.length > 0) {
+        fields[PRODUCT_FIELD_KEY] = formatProductHandles(productIds);
+      } else {
+        const tokens = parseProductTokens(fieldValue(field));
+        productIds = tokens.filter(isProductGid);
+        fields[PRODUCT_FIELD_KEY] = formatProductHandles(tokens);
+      }
+      continue;
+    }
+
     fields[field.key] = fieldValue(field);
+  }
+
+  if (!fields[PRODUCT_FIELD_KEY] && fields[LEGACY_PRODUCT_FIELD_KEY]) {
+    fields[PRODUCT_FIELD_KEY] = fields[LEGACY_PRODUCT_FIELD_KEY];
   }
 
   return {
@@ -53,7 +117,35 @@ function normalizeMetaobject(node: GraphqlMetaobjectNode): MetaobjectEntry {
     handle: node.handle,
     updatedAt: node.updatedAt,
     fields,
+    productIds,
   };
+}
+
+async function encodeWritableFields(
+  admin: AdminApiContext,
+  fields: Array<{ key: string; value: string }>,
+): Promise<Array<{ key: string; value: string }>> {
+  const productsField = fields.find((field) => field.key === PRODUCT_FIELD_KEY);
+  const legacyField = fields.find(
+    (field) => field.key === LEGACY_PRODUCT_FIELD_KEY,
+  );
+  if (!productsField && !legacyField) {
+    return fields;
+  }
+
+  const source = productsField?.value || legacyField?.value || "";
+  const products = await listStoreProducts(admin);
+  const encoded = encodeProductReferenceValue(source, products);
+
+  return [
+    ...fields.filter(
+      (field) =>
+        field.key !== PRODUCT_FIELD_KEY &&
+        field.key !== LEGACY_PRODUCT_FIELD_KEY,
+    ),
+    { key: PRODUCT_FIELD_KEY, value: encoded },
+    { key: LEGACY_PRODUCT_FIELD_KEY, value: "" },
+  ];
 }
 
 function buildFieldInputs(
@@ -141,9 +233,7 @@ export async function listMetaobjects(
               handle
               updatedAt
               fields {
-                key
-                value
-                jsonValue
+                ${METAOBJECT_FIELDS_SELECTION}
               }
             }
           }
@@ -194,9 +284,7 @@ export async function findMetaobjectByHandle(
           handle
           updatedAt
           fields {
-            key
-            value
-            jsonValue
+            ${METAOBJECT_FIELDS_SELECTION}
           }
         }
       }`,
@@ -218,6 +306,7 @@ export async function upsertMetaobjectFields(
   handle: string,
   fields: Array<{ key: string; value: string }>,
 ): Promise<{ entry: MetaobjectEntry; created: boolean }> {
+  const writableFields = await encodeWritableFields(admin, fields);
   const existing = await findMetaobjectByHandle(admin, type, handle);
 
   if (existing) {
@@ -230,9 +319,7 @@ export async function upsertMetaobjectFields(
               handle
               updatedAt
               fields {
-                key
-                value
-                jsonValue
+                ${METAOBJECT_FIELDS_SELECTION}
               }
             }
             userErrors {
@@ -244,7 +331,7 @@ export async function upsertMetaobjectFields(
       {
         variables: {
           id: existing.id,
-          metaobject: { fields },
+          metaobject: { fields: writableFields },
         },
       },
     );
@@ -268,9 +355,7 @@ export async function upsertMetaobjectFields(
             handle
             updatedAt
             fields {
-              key
-              value
-              jsonValue
+              ${METAOBJECT_FIELDS_SELECTION}
             }
           }
           userErrors {
@@ -284,7 +369,7 @@ export async function upsertMetaobjectFields(
         metaobject: {
           type,
           handle,
-          fields,
+          fields: writableFields,
         },
       },
     },
@@ -295,7 +380,7 @@ export async function upsertMetaobjectFields(
   if (userErrors.length > 0) {
     const raced = await findMetaobjectByHandle(admin, type, handle);
     if (raced) {
-      return upsertMetaobjectFields(admin, type, handle, fields);
+      return upsertMetaobjectFields(admin, type, handle, writableFields);
     }
     throw new Error(userErrors.map((error: { message: string }) => error.message).join(", "));
   }
@@ -310,7 +395,10 @@ export async function createMetaobject(
   formData: FormData,
   t: Translator,
 ): Promise<MetaobjectEntry> {
-  const fields = buildFieldInputs(config, formData, t);
+  const fields = await encodeWritableFields(
+    admin,
+    buildFieldInputs(config, formData, t),
+  );
   const handle = buildHandle(config, formData);
 
   const response = await admin.graphql(
@@ -322,9 +410,7 @@ export async function createMetaobject(
             handle
             updatedAt
             fields {
-              key
-              value
-              jsonValue
+              ${METAOBJECT_FIELDS_SELECTION}
             }
           }
           userErrors {
@@ -366,7 +452,10 @@ export async function updateMetaobject(
     throw new Error(t("messages.missingEntryId"));
   }
 
-  const fields = buildFieldInputs(config, formData, t);
+  const fields = await encodeWritableFields(
+    admin,
+    buildFieldInputs(config, formData, t),
+  );
 
   const response = await admin.graphql(
     `#graphql
@@ -377,9 +466,7 @@ export async function updateMetaobject(
             handle
             updatedAt
             fields {
-              key
-              value
-              jsonValue
+              ${METAOBJECT_FIELDS_SELECTION}
             }
           }
           userErrors {
@@ -405,6 +492,34 @@ export async function updateMetaobject(
 
   const node = json.data?.metaobjectUpdate?.metaobject as GraphqlMetaobjectNode;
   return normalizeMetaobject(node);
+}
+
+export async function updateMetaobjectFields(
+  admin: AdminApiContext,
+  id: string,
+  fields: Array<{ key: string; value: string }>,
+): Promise<void> {
+  const response = await admin.graphql(
+    `#graphql
+      mutation SupportCenterPatchMetaobject($id: ID!, $metaobject: MetaobjectUpdateInput!) {
+        metaobjectUpdate(id: $id, metaobject: $metaobject) {
+          metaobject { id }
+          userErrors { field message }
+        }
+      }`,
+    {
+      variables: {
+        id,
+        metaobject: { fields },
+      },
+    },
+  );
+
+  const json = await response.json();
+  const userErrors = json.data?.metaobjectUpdate?.userErrors ?? [];
+  if (userErrors.length > 0) {
+    throw new Error(userErrors.map((error: { message: string }) => error.message).join(", "));
+  }
 }
 
 export async function updateSortOrders(

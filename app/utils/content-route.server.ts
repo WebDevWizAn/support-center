@@ -10,7 +10,11 @@ import {
   type ContentTypeKey,
 } from "../models/content-types";
 import { loadProductContent } from "./product-content.server";
-import { entryIncludesProduct } from "./products.shared";
+import {
+  entryIncludesProduct,
+  PRODUCT_FIELD_KEY,
+  productAssociationValue,
+} from "./products.shared";
 import { mapCategoryTags } from "./category-tags.shared";
 import { getSessionLocale } from "../i18n/index.server";
 import { createTranslator } from "../i18n/translator";
@@ -85,7 +89,7 @@ export async function contentLoader(
         groups.map((group) => [
           group.key,
           group.entries.filter((entry) =>
-            entryIncludesProduct(entry.fields.product_model ?? "", product),
+            entryIncludesProduct(productAssociationValue(entry.fields), product),
           ).length,
         ]),
       );
@@ -201,7 +205,7 @@ export async function contentAction(
     productHandle &&
     (intent === "create" || intent === "update")
   ) {
-    formData.set("product_model", productHandle);
+    formData.set(PRODUCT_FIELD_KEY, productHandle);
   }
 
   try {
