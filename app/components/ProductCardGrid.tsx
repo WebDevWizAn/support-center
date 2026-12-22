@@ -6,7 +6,7 @@ import {
 import { productContentPath } from "../utils/product-content.shared";
 import { useI18n } from "../i18n/use-i18n";
 
-type FieldElement = HTMLElement & { value?: string };
+type FieldElement = HTMLElement & { value?: string; checked?: boolean };
 
 function productTipId(id: string) {
   return `product-tip-${id.replace(/[^a-zA-Z0-9_-]/g, "")}`;
@@ -19,10 +19,11 @@ export default function ProductCardGrid({
 }) {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
-  const normalizedQuery = query.trim().toLowerCase();
-  const visibleProducts = normalizedQuery
-    ? products.filter((product) => productMatchesSearch(product, query))
-    : products;
+  const [onlyWithContent, setOnlyWithContent] = useState(false);
+  const visibleProducts = products.filter((product) => {
+    if (onlyWithContent && product.contentCount <= 0) return false;
+    return productMatchesSearch(product, query);
+  });
 
   if (products.length === 0) {
     return <s-text tone="neutral">{t("products.noProducts")}</s-text>;
@@ -30,20 +31,39 @@ export default function ProductCardGrid({
 
   return (
     <s-stack gap="base">
-      <s-search-field
-        label={t("products.searchLabel")}
-        labelAccessibilityVisibility="exclusive"
-        placeholder={t("products.searchPlaceholder")}
-        value={query}
-        onInput={(event) => {
-          setQuery((event.currentTarget as FieldElement).value ?? "");
-        }}
-        onChange={(event) => {
-          setQuery((event.currentTarget as FieldElement).value ?? "");
-        }}
-      ></s-search-field>
+      <s-grid
+        gridTemplateColumns="minmax(0, 1fr) auto"
+        gap="base"
+        alignItems="center"
+      >
+        <s-search-field
+          label={t("products.searchLabel")}
+          labelAccessibilityVisibility="exclusive"
+          placeholder={t("products.searchPlaceholder")}
+          value={query}
+          onInput={(event) => {
+            setQuery((event.currentTarget as FieldElement).value ?? "");
+          }}
+          onChange={(event) => {
+            setQuery((event.currentTarget as FieldElement).value ?? "");
+          }}
+        ></s-search-field>
+        <s-switch
+          label={t("products.onlyWithContent")}
+          checked={onlyWithContent}
+          onChange={(event) => {
+            setOnlyWithContent(
+              Boolean((event.currentTarget as FieldElement).checked),
+            );
+          }}
+        ></s-switch>
+      </s-grid>
       {visibleProducts.length === 0 ? (
-        <s-text tone="neutral">{t("products.noMatches")}</s-text>
+        <s-text tone="neutral">
+          {onlyWithContent && !query.trim()
+            ? t("products.noProductsWithContent")
+            : t("products.noMatches")}
+        </s-text>
       ) : (
         <s-grid
           gridTemplateColumns="repeat(auto-fit, minmax(240px, 1fr))"
