@@ -2,9 +2,6 @@
   "help_center": {
     "name": "Hilfe-Center",
     "settings": {
-      "blocks_info": {
-        "content": "Fügen Sie Suche, Sprunglinks, Produktsupport, Kontakt, Beliebte Suche und Kontaktkarte als eigene Blöcke hinzu. Diese Blöcke ersetzen den entsprechenden Standardinhalt."
-      },
       "copy_header": { "content": "Texte" },
       "heading": { "label": "Überschrift" },
       "subheading": { "label": "Unterüberschrift" },
@@ -57,35 +54,8 @@
       "show_manuals": { "label": "User manual anzeigen" },
       "show_firmware": { "label": "Maintenance anzeigen" },
       "spacing_header": { "content": "Abstand" },
-      "content_width": { "label": "Inhaltsbreite" },
       "padding_top": { "label": "Abstand oben" },
       "padding_bottom": { "label": "Abstand unten" }
-    }
-  },
-  "help_center_hero": {
-    "name": "Suche"
-  },
-  "help_center_jump": {
-    "name": "Sprunglinks"
-  },
-  "help_center_products": {
-    "name": "Produktsupport"
-  },
-  "help_center_contact": {
-    "name": "Kontakt"
-  },
-  "help_center_popular": {
-    "name": "Beliebte Suche",
-    "settings": {
-      "label": { "label": "Stichwort" }
-    }
-  },
-  "help_center_card": {
-    "name": "Kontaktkarte",
-    "settings": {
-      "title": { "label": "Titel" },
-      "text": { "label": "Text" },
-      "url": { "label": "Link" }
     }
   }
 }

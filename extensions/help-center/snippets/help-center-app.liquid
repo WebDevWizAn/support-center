@@ -35,7 +35,6 @@
   @param {string} [color_hero_background]
   @param {string} [color_search_button]
   @param {string} [color_jump_background]
-  @param {number} [content_width]
   @param {number} [padding_top]
   @param {number} [padding_bottom]
   @param {boolean} [has_configured_products]
@@ -164,7 +163,6 @@
     assign color_jump_background = '#F3F6F5'
   endif
 
-  assign content_width = content_width | default: 1120
   assign padding_top = padding_top | default: 40
   assign padding_bottom = padding_bottom | default: 48
 
@@ -196,14 +194,13 @@
     --hc-hero-bg: {{ color_hero_background }};
     --hc-search-btn: {{ color_search_button }};
     --hc-jump-bg: {{ color_jump_background }};
-    --hc-content-width: {{ content_width }}px;
     --hc-padding-top: {{ padding_top }}px;
     --hc-padding-bottom: {{ padding_bottom }}px;
   "
 >
   <div class="help-center__inner">
     <div class="help-center__view help-center__view--home" data-help-view-home>
-      <div data-help-default="hero">
+      <div class="help-center__block help-center__block--hero" data-help-block="hero">
         {% render 'help-center-hero',
           heading: heading,
           subheading: subheading,
@@ -215,7 +212,7 @@
         %}
       </div>
 
-      <div data-help-default="jump">
+      <div class="help-center__block help-center__block--jump" data-help-block="jump">
         {% render 'help-center-jump',
           show_jump_nav: show_jump_nav,
           show_contact: show_contact,
@@ -228,14 +225,14 @@
         %}
       </div>
 
-      <div data-help-default="products">
+      <div class="help-center__block help-center__block--products" data-help-block="products">
         {% render 'help-center-products',
           product_support_heading: product_support_heading,
           no_products_text: no_products_text
         %}
       </div>
 
-      <div data-help-default="contact">
+      <div class="help-center__block help-center__block--contact" data-help-block="contact">
         {% render 'help-center-contact',
           show_contact: show_contact,
           contact_heading: contact_heading,

@@ -71,7 +71,7 @@
         {% for popular_line in popular_lines %}
           {% assign popular_item = popular_line | strip %}
           {% if popular_item != blank %}
-            <button type="button" class="help-center__popular-item" data-help-popular-item="{{ popular_item | escape }}">
+            <button type="button" class="help-center__popular-item help-center__block help-center__block--popular" data-help-block="popular" data-help-popular-item="{{ popular_item | escape }}">
               {{ popular_item }}
             </button>
           {% endif %}

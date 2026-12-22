@@ -2,9 +2,6 @@
   "help_center": {
     "name": "Centre d'aide",
     "settings": {
-      "blocks_info": {
-        "content": "Ajoutez Recherche, Liens d'ancrage, Assistance produit, Contact, Recherche populaire et Carte de contact comme blocs séparés. Ces blocs remplacent le contenu par défaut correspondant."
-      },
       "copy_header": { "content": "Textes" },
       "heading": { "label": "Titre" },
       "subheading": { "label": "Sous-titre" },
@@ -57,35 +54,8 @@
       "show_manuals": { "label": "Afficher User manual" },
       "show_firmware": { "label": "Afficher Maintenance" },
       "spacing_header": { "content": "Espacement" },
-      "content_width": { "label": "Largeur du contenu" },
       "padding_top": { "label": "Marge supérieure" },
       "padding_bottom": { "label": "Marge inférieure" }
-    }
-  },
-  "help_center_hero": {
-    "name": "Recherche"
-  },
-  "help_center_jump": {
-    "name": "Liens d'ancrage"
-  },
-  "help_center_products": {
-    "name": "Assistance produit"
-  },
-  "help_center_contact": {
-    "name": "Contact"
-  },
-  "help_center_popular": {
-    "name": "Recherche populaire",
-    "settings": {
-      "label": { "label": "Mot-clé" }
-    }
-  },
-  "help_center_card": {
-    "name": "Carte de contact",
-    "settings": {
-      "title": { "label": "Titre" },
-      "text": { "label": "Texte" },
-      "url": { "label": "Lien" }
     }
   }
 }

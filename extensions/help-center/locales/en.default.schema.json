@@ -2,9 +2,6 @@
   "help_center": {
     "name": "帮助中心",
     "settings": {
-      "blocks_info": {
-        "content": "Add Search, Jump links, Product support, Contact, Popular search, and Contact card as separate blocks. Added blocks replace the matching default content in Help Center."
-      },
       "copy_header": { "content": "文案" },
       "heading": { "label": "标题" },
       "subheading": { "label": "副标题" },
@@ -57,35 +54,8 @@
       "show_manuals": { "label": "显示 User manual" },
       "show_firmware": { "label": "显示 Maintenance" },
       "spacing_header": { "content": "间距" },
-      "content_width": { "label": "内容宽度" },
       "padding_top": { "label": "顶部填充" },
       "padding_bottom": { "label": "底部填充" }
-    }
-  },
-  "help_center_hero": {
-    "name": "Search"
-  },
-  "help_center_jump": {
-    "name": "Jump links"
-  },
-  "help_center_products": {
-    "name": "Product support"
-  },
-  "help_center_contact": {
-    "name": "Contact"
-  },
-  "help_center_popular": {
-    "name": "Popular search",
-    "settings": {
-      "label": { "label": "Keyword" }
-    }
-  },
-  "help_center_card": {
-    "name": "Contact card",
-    "settings": {
-      "title": { "label": "Title" },
-      "text": { "label": "Text" },
-      "url": { "label": "Link" }
     }
   }
 }
