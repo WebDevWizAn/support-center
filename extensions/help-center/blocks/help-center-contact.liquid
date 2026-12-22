@@ -1,0 +1,34 @@
+{{ 'help-center.css' | asset_url | stylesheet_tag }}
+<div
+  class="help-center help-center--part"
+  data-help-part="contact"
+  {{ block.shopify_attributes }}
+>
+  {% render 'help-center-contact',
+    show_contact: true,
+    contact_heading: block.settings.contact_heading,
+    contact_cards: block.settings.contact_cards
+  %}
+</div>
+
+{% schema %}
+{
+  "name": "t:help_center_contact.name",
+  "target": "section",
+  "settings": [
+    {
+      "type": "text",
+      "id": "contact_heading",
+      "label": "t:help_center.settings.contact_heading.label",
+      "default": "Contact Us"
+    },
+    {
+      "type": "textarea",
+      "id": "contact_cards",
+      "label": "t:help_center.settings.contact_cards.label",
+      "info": "t:help_center.settings.contact_cards.info",
+      "default": "Online Chat | Chat with our support team |\nPhone Support | US Hotline: +1 (888) 873-9172 · Mon - Fri, 7:00 AM - 4:00 PM (PST) | tel:+18888739172\nPre-Sale Support | service@lymow.com | mailto:service@lymow.com\nAfter-Sale Support | support@lymow.com | mailto:support@lymow.com\nMarketing Collaboration | info@lymow.com | mailto:info@lymow.com\nDistributor Collaboration | sales@lymow.com | mailto:sales@lymow.com"
+    }
+  ]
+}
+{% endschema %}

@@ -130,24 +130,44 @@
   assign has_configured_products = has_configured_products | default: false
   assign products_json = products_json | default: '[]'
 
-  assign color_background = color_background | default: '#000000'
-  assign color_text = color_text | default: '#ffffff'
-  assign color_muted = color_muted | default: '#a1a1a6'
-  assign color_accent = color_accent | default: '#32c9b7'
-  assign color_accent_text = color_accent_text | default: '#04110f'
-  assign color_card_background = color_card_background | default: '#1c1c1e'
-  assign color_border = color_border | default: '#2c2c2e'
-  assign color_input_background = color_input_background | default: '#1c1c1e'
-  assign color_hero_background = color_hero_background | default: '#000000'
-  assign color_search_button = color_search_button | default: '#32c9b7'
-  assign color_jump_background = color_jump_background | default: '#111111'
+  assign color_background = color_background | default: '#FFFFFF'
+  assign color_text = color_text | default: '#1B1564'
+  assign color_muted = color_muted | default: '#505668'
+  assign color_accent = color_accent | default: '#1B1564'
+  assign color_accent_text = color_accent_text | default: '#FFFFFF'
+  assign color_card_background = color_card_background | default: '#F3F6F5'
+  assign color_border = color_border | default: '#D8DEDA'
+  assign color_input_background = color_input_background | default: '#FFFFFF'
+  assign color_hero_background = color_hero_background | default: '#FFFFFF'
+  assign color_search_button = color_search_button | default: '#1B1564'
+  assign color_jump_background = color_jump_background | default: '#F3F6F5'
+
+  capture legacy_bg
+    echo color_background
+  endcapture
+  capture legacy_text
+    echo color_text
+  endcapture
+  assign legacy_bg = legacy_bg | strip | downcase
+  assign legacy_text = legacy_text | strip | downcase
+  if legacy_bg == '#000000' and legacy_text == '#ffffff'
+    assign color_background = '#FFFFFF'
+    assign color_text = '#1B1564'
+    assign color_muted = '#505668'
+    assign color_accent = '#1B1564'
+    assign color_accent_text = '#FFFFFF'
+    assign color_card_background = '#F3F6F5'
+    assign color_border = '#D8DEDA'
+    assign color_input_background = '#FFFFFF'
+    assign color_hero_background = '#FFFFFF'
+    assign color_search_button = '#1B1564'
+    assign color_jump_background = '#F3F6F5'
+  endif
 
   assign content_width = content_width | default: 1120
   assign padding_top = padding_top | default: 40
   assign padding_bottom = padding_bottom | default: 48
 
-  assign popular_lines = popular_items | default: '' | newline_to_br | split: '<br />'
-  assign contact_lines = contact_cards | default: '' | newline_to_br | split: '<br />'
 %}
 
 <div
@@ -183,105 +203,45 @@
 >
   <div class="help-center__inner">
     <div class="help-center__view help-center__view--home" data-help-view-home>
-      <section class="help-center__hero">
-        {% if heading != blank %}
-          <h1 class="help-center__heading">{{ heading }}</h1>
-        {% endif %}
-        {% if subheading != blank %}
-          <p class="help-center__subheading">{{ subheading }}</p>
-        {% endif %}
-        <form class="help-center__search-form" data-help-search-form>
-          <input
-            class="help-center__search help-center__search--hero"
-            type="search"
-            name="q"
-            data-help-search-hero
-            placeholder="{{ search_placeholder | escape }}"
-            aria-label="{{ search_placeholder | escape }}"
-          >
-          <button
-            class="help-center__search-btn"
-            type="submit"
-            data-help-search-submit
-          >
-            {{ search_button_text }}
-          </button>
-        </form>
-        {% if show_popular %}
-          <div class="help-center__popular" data-help-popular>
-            <span class="help-center__popular-label">{{ popular_label }}</span>
-            <div class="help-center__popular-list">
-              {% for popular_line in popular_lines %}
-                {% assign popular_item = popular_line | strip %}
-                {% if popular_item != blank %}
-                  <button type="button" class="help-center__popular-item" data-help-popular-item="{{ popular_item | escape }}">
-                    {{ popular_item }}
-                  </button>
-                {% endif %}
-              {% endfor %}
-            </div>
-          </div>
-        {% endif %}
-      </section>
+      <div data-help-default="hero">
+        {% render 'help-center-hero',
+          heading: heading,
+          subheading: subheading,
+          search_placeholder: search_placeholder,
+          search_button_text: search_button_text,
+          popular_label: popular_label,
+          popular_items: popular_items,
+          show_popular: show_popular
+        %}
+      </div>
 
-      {% if show_jump_nav %}
-        <nav class="help-center__jump" aria-label="{{ 'help_center.jump_nav_label' | t }}">
-          <button type="button" class="help-center__jump-link" data-help-jump="help-center-products">
-            {{ jump_product_label }}
-          </button>
-          {% if show_contact %}
-            <button type="button" class="help-center__jump-link" data-help-jump="help-center-contact">
-              {{ jump_contact_label }}
-            </button>
-          {% endif %}
-          {% if order_tracking_url != blank %}
-            <a class="help-center__jump-link" href="{{ order_tracking_url }}" target="_blank" rel="noopener">
-              {{ jump_order_label }}
-            </a>
-          {% else %}
-            <span class="help-center__jump-link help-center__jump-link--static">{{ jump_order_label }}</span>
-          {% endif %}
-        </nav>
-      {% endif %}
+      <div data-help-default="jump">
+        {% render 'help-center-jump',
+          show_jump_nav: show_jump_nav,
+          show_contact: show_contact,
+          jump_product_label: jump_product_label,
+          jump_contact_label: jump_contact_label,
+          jump_order_label: jump_order_label,
+          order_tracking_url: order_tracking_url,
+          product_support_heading: product_support_heading,
+          contact_heading: contact_heading
+        %}
+      </div>
 
-      <section class="help-center__products" id="help-center-products">
-        <h2 class="help-center__products-heading">{{ product_support_heading }}</h2>
-        <div class="help-center__product-tabs" data-help-product-tabs></div>
-        <div class="help-center__product-feature" data-help-product-feature></div>
-        <p class="help-center__empty help-center__empty--products" data-help-products-empty hidden>
-          {{ no_products_text }}
-        </p>
-      </section>
+      <div data-help-default="products">
+        {% render 'help-center-products',
+          product_support_heading: product_support_heading,
+          no_products_text: no_products_text
+        %}
+      </div>
 
-      {% if show_contact %}
-        <section class="help-center__contact" id="help-center-contact">
-          <h2 class="help-center__contact-heading">{{ contact_heading }}</h2>
-          <div class="help-center__contact-grid">
-            {% for contact_line in contact_lines %}
-              {% assign contact_item = contact_line | strip %}
-              {% if contact_item != blank %}
-                {% assign contact_parts = contact_item | split: '|' %}
-                {% assign contact_title = contact_parts[0] | strip %}
-                {% assign contact_text = contact_parts[1] | strip %}
-                {% assign contact_url = contact_parts[2] | strip %}
-                {% if contact_title != blank %}
-                  {% if contact_url != blank %}
-                    <a class="help-center__contact-card" href="{{ contact_url }}" {% if contact_url contains 'http' %}target="_blank" rel="noopener"{% endif %}>
-                      <h3>{{ contact_title }}</h3>
-                      {% if contact_text != blank %}<p>{{ contact_text }}</p>{% endif %}
-                    </a>
-                  {% else %}
-                    <div class="help-center__contact-card">
-                      <h3>{{ contact_title }}</h3>
-                      {% if contact_text != blank %}<p>{{ contact_text }}</p>{% endif %}
-                    </div>
-                  {% endif %}
-                {% endif %}
-              {% endif %}
-            {% endfor %}
-          </div>
-        </section>
-      {% endif %}
+      <div data-help-default="contact">
+        {% render 'help-center-contact',
+          show_contact: show_contact,
+          contact_heading: contact_heading,
+          contact_cards: contact_cards
+        %}
+      </div>
     </div>
 
     <div class="help-center__view help-center__view--detail" data-help-view-detail hidden>

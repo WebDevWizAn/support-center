@@ -1,0 +1,53 @@
+{% doc %}
+  Renders the help center jump navigation.
+  @param {boolean} [show_jump_nav]
+  @param {boolean} [show_contact]
+  @param {string} [jump_product_label]
+  @param {string} [jump_contact_label]
+  @param {string} [jump_order_label]
+  @param {string} [order_tracking_url]
+  @param {string} [product_support_heading]
+  @param {string} [contact_heading]
+{% enddoc %}
+{% liquid
+  if show_jump_nav == nil
+    assign show_jump_nav = true
+  endif
+  if show_contact == nil
+    assign show_contact = true
+  endif
+
+  assign jump_product_label = jump_product_label | default: product_support_heading
+  if jump_product_label == blank
+    assign jump_product_label = 'help_center.default_product_support_heading' | t
+  endif
+
+  assign jump_contact_label = jump_contact_label | default: contact_heading
+  if jump_contact_label == blank
+    assign jump_contact_label = 'help_center.default_contact_heading' | t
+  endif
+
+  assign jump_order_label = jump_order_label | default: ''
+  if jump_order_label == blank
+    assign jump_order_label = 'help_center.default_order_tracking' | t
+  endif
+%}
+{% if show_jump_nav %}
+  <nav class="help-center__jump" aria-label="{{ 'help_center.jump_nav_label' | t }}">
+    <button type="button" class="help-center__jump-link" data-help-jump="help-center-products">
+      {{ jump_product_label }}
+    </button>
+    {% if show_contact %}
+      <button type="button" class="help-center__jump-link" data-help-jump="help-center-contact">
+        {{ jump_contact_label }}
+      </button>
+    {% endif %}
+    {% if order_tracking_url != blank %}
+      <a class="help-center__jump-link" href="{{ order_tracking_url }}" target="_blank" rel="noopener">
+        {{ jump_order_label }}
+      </a>
+    {% else %}
+      <span class="help-center__jump-link help-center__jump-link--static">{{ jump_order_label }}</span>
+    {% endif %}
+  </nav>
+{% endif %}

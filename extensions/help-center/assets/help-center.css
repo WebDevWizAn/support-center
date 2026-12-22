@@ -1,23 +1,24 @@
 .help-center {
-  --hc-bg: #000000;
-  --hc-text: #ffffff;
-  --hc-muted: #a1a1a6;
-  --hc-accent: #32c9b7;
-  --hc-accent-text: #04110f;
-  --hc-card-bg: #1c1c1e;
-  --hc-border: #2c2c2e;
-  --hc-input-bg: #1c1c1e;
-  --hc-hero-bg: #000000;
-  --hc-search-btn: #32c9b7;
-  --hc-jump-bg: #111111;
+  --hc-bg: #ffffff;
+  --hc-text: #1b1564;
+  --hc-muted: #505668;
+  --hc-accent: #1b1564;
+  --hc-accent-text: #ffffff;
+  --hc-card-bg: #f3f6f5;
+  --hc-border: #d8deda;
+  --hc-input-bg: #ffffff;
+  --hc-hero-bg: #ffffff;
+  --hc-search-btn: #1b1564;
+  --hc-jump-bg: #f3f6f5;
   --hc-content-width: 1120px;
   --hc-padding-top: 40px;
   --hc-padding-bottom: 48px;
-  --hc-badge-bg: color-mix(in srgb, var(--hc-text) 10%, transparent);
+  --hc-badge-bg: color-mix(in srgb, var(--hc-text) 8%, transparent);
+  --hc-tab-indicator: #00c100;
 
   width: 100%;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
-    Arial, sans-serif;
+  font-family: "Alibaba PuHuiTi", system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
   color: var(--hc-text);
   background: var(--hc-bg);
   font-size: 1rem;
@@ -34,6 +35,21 @@
   max-width: var(--hc-content-width);
   margin: 0 auto;
   padding: var(--hc-padding-top) 20px var(--hc-padding-bottom);
+}
+
+.help-center--part {
+  width: 100%;
+  background: transparent;
+}
+
+.help-center .help-center--part {
+  max-width: none;
+  padding: 0;
+}
+
+.help-center--part-popular,
+.help-center--part-card {
+  width: auto;
 }
 
 .help-center__view[hidden],
@@ -100,6 +116,15 @@
   outline-offset: 1px;
 }
 
+.help-center a {
+  color: inherit;
+}
+
+.help-center__rich-text a {
+  color: var(--hc-accent);
+  text-decoration: underline;
+}
+
 .help-center__search-btn {
   flex: 0 0 auto;
   border: 0;
@@ -112,8 +137,21 @@
   cursor: pointer;
 }
 
-.help-center__search-btn:hover {
-  filter: brightness(1.05);
+.help-center__search-btn:hover,
+.help-center__download-btn:hover {
+  background: color-mix(in srgb, var(--hc-search-btn) 82%, #ffffff);
+}
+
+.help-center__search-btn:active,
+.help-center__download-btn:active {
+  background: color-mix(in srgb, var(--hc-search-btn) 88%, #000000);
+}
+
+.help-center button:focus-visible,
+.help-center a:focus-visible,
+.help-center input:focus-visible {
+  outline: 2px solid var(--hc-accent);
+  outline-offset: 2px;
 }
 
 .help-center__popular {
@@ -139,12 +177,10 @@
 
 .help-center__popular-item,
 .help-center__jump-link,
-.help-center__product-tab,
-.help-center__tab,
 .help-center__back,
 .help-center__collapse-btn {
   border: 1px solid var(--hc-border);
-  background: transparent;
+  background: var(--hc-input-bg);
   color: var(--hc-text);
   cursor: pointer;
   text-decoration: none;
@@ -158,8 +194,7 @@
 
 .help-center__popular-item:hover,
 .help-center__jump-link:hover,
-.help-center__product-tab:hover,
-.help-center__tab:hover {
+.help-center__collapse-btn:hover {
   border-color: var(--hc-accent);
 }
 
@@ -221,16 +256,27 @@
 
 .help-center__product-tab,
 .help-center__tab {
-  border-radius: 8px;
-  padding: 10px 16px;
-  font-size: 0.95rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  padding: 8px 4px 12px;
+  background: transparent;
+  color: var(--hc-muted);
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.help-center__product-tab:hover,
+.help-center__tab:hover {
+  color: var(--hc-text);
 }
 
 .help-center__product-tab.is-active,
 .help-center__tab.is-active {
-  background: var(--hc-accent);
-  border-color: var(--hc-accent);
-  color: var(--hc-accent-text);
+  background: transparent;
+  border-bottom-color: var(--hc-tab-indicator);
+  color: var(--hc-text);
 }
 
 .help-center__product-feature,
@@ -254,10 +300,15 @@
   width: min(100%, 280px);
   padding: 16px;
   border: 1px solid var(--hc-border);
-  border-radius: 16px;
+  border-radius: 8px;
   background: var(--hc-card-bg);
   color: var(--hc-text);
   cursor: pointer;
+}
+
+.help-center__product-card:hover,
+.help-center__product-card:focus-visible {
+  border-color: var(--hc-accent);
 }
 
 .help-center__product-grid--search .help-center__product-card {
@@ -272,8 +323,8 @@
   width: 100%;
   aspect-ratio: 1 / 1;
   overflow: hidden;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--hc-text) 6%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--hc-text) 6%, var(--hc-card-bg));
 }
 
 .help-center__product-card img,
@@ -290,8 +341,26 @@
 }
 
 .help-center__product-card-title {
-  font-size: 1rem;
-  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 2px solid var(--hc-accent);
+  border-radius: 8px;
+  background: var(--hc-accent);
+  color: var(--hc-accent-text);
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.help-center__product-card:hover .help-center__product-card-title,
+.help-center__product-card:focus-visible .help-center__product-card-title {
+  background: color-mix(in srgb, var(--hc-accent) 82%, #ffffff);
+  border-color: color-mix(in srgb, var(--hc-accent) 82%, #ffffff);
 }
 
 .help-center__contact-grid {
@@ -304,11 +373,15 @@
   display: block;
   min-height: 120px;
   padding: 20px;
-  border: 1px solid var(--hc-border);
-  border-radius: 12px;
+  border: 0;
+  border-radius: 8px;
   background: var(--hc-card-bg);
   color: var(--hc-text);
   text-decoration: none;
+}
+
+.help-center__contact-card:hover {
+  box-shadow: 0 0 0 1px var(--hc-accent);
 }
 
 .help-center__contact-card h3 {
@@ -335,6 +408,7 @@
 .help-center__back {
   border: 0;
   padding: 0;
+  background: transparent;
   color: var(--hc-accent);
   font-size: 0.95rem;
 }
@@ -379,7 +453,7 @@
 .help-center__accordion {
   margin-bottom: 16px;
   border: 1px solid var(--hc-border);
-  border-radius: 12px;
+  border-radius: 8px;
   background: var(--hc-card-bg);
   overflow: hidden;
 }
@@ -493,7 +567,7 @@
 .help-center__empty-state {
   padding: 40px 16px;
   border: 1px solid var(--hc-border);
-  border-radius: 12px;
+  border-radius: 8px;
   background: var(--hc-card-bg);
 }
 
@@ -625,9 +699,9 @@
   z-index: 1;
   width: min(90vw, 800px);
   max-height: 80vh;
-  background: var(--hc-card-bg, #1c1c1e);
-  color: var(--hc-text, #ffffff);
-  border-radius: 16px;
+  background: var(--hc-bg, #ffffff);
+  color: var(--hc-text, #1b1564);
+  border-radius: 8px;
   overflow: hidden;
 }
 
@@ -641,7 +715,7 @@
 .help-center__tutorial-modal h2,
 .help-center__tutorial-modal h3,
 .help-center__tutorial-title {
-  color: var(--hc-text, #ffffff);
+  color: var(--hc-text, #1b1564);
 }
 
 .help-center__tutorial-title {

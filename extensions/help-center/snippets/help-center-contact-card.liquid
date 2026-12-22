@@ -1,0 +1,36 @@
+{% doc %}
+  Renders one help center contact card.
+  @param {string} title
+  @param {string} [text]
+  @param {string} [url]
+  @param {string} [shopify_attributes]
+  @param {boolean} [as_part]
+{% enddoc %}
+{% liquid
+  assign title = title | default: '' | strip
+  assign text = text | default: '' | strip
+  assign url = url | default: '' | strip
+%}
+{% if title != blank %}
+  {% if url != blank %}
+    <a
+      class="help-center__contact-card"
+      href="{{ url }}"
+      {% if url contains 'http' %}target="_blank" rel="noopener"{% endif %}
+      {% if as_part %}data-help-part="contact-card"{% endif %}
+      {{ shopify_attributes }}
+    >
+      <h3>{{ title }}</h3>
+      {% if text != blank %}<p>{{ text }}</p>{% endif %}
+    </a>
+  {% else %}
+    <div
+      class="help-center__contact-card"
+      {% if as_part %}data-help-part="contact-card"{% endif %}
+      {{ shopify_attributes }}
+    >
+      <h3>{{ title }}</h3>
+      {% if text != blank %}<p>{{ text }}</p>{% endif %}
+    </div>
+  {% endif %}
+{% endif %}

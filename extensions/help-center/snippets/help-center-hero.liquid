@@ -1,0 +1,82 @@
+{% doc %}
+  Renders the help center search hero and popular keywords.
+  @param {string} [heading]
+  @param {string} [subheading]
+  @param {string} [search_placeholder]
+  @param {string} [search_button_text]
+  @param {string} [popular_label]
+  @param {string} [popular_items]
+  @param {boolean} [show_popular]
+{% enddoc %}
+{% liquid
+  assign heading = heading | default: ''
+  if heading == blank
+    assign heading = 'help_center.default_heading' | t
+  endif
+
+  assign subheading = subheading | default: ''
+  if subheading == blank
+    assign subheading = 'help_center.default_subheading' | t
+  endif
+
+  assign search_placeholder = search_placeholder | default: ''
+  if search_placeholder == blank
+    assign search_placeholder = 'help_center.default_search_placeholder' | t
+  endif
+
+  assign search_button_text = search_button_text | default: ''
+  if search_button_text == blank
+    assign search_button_text = 'help_center.search_label' | t
+  endif
+
+  assign popular_label = popular_label | default: ''
+  if popular_label == blank
+    assign popular_label = 'help_center.default_popular_label' | t
+  endif
+
+  if show_popular == nil
+    assign show_popular = true
+  endif
+
+  assign popular_lines = popular_items | default: '' | newline_to_br | split: '<br />'
+%}
+<section class="help-center__hero">
+  {% if heading != blank %}
+    <h1 class="help-center__heading">{{ heading }}</h1>
+  {% endif %}
+  {% if subheading != blank %}
+    <p class="help-center__subheading">{{ subheading }}</p>
+  {% endif %}
+  <form class="help-center__search-form" data-help-search-form>
+    <input
+      class="help-center__search help-center__search--hero"
+      type="search"
+      name="q"
+      data-help-search-hero
+      placeholder="{{ search_placeholder | escape }}"
+      aria-label="{{ search_placeholder | escape }}"
+    >
+    <button
+      class="help-center__search-btn"
+      type="submit"
+      data-help-search-submit
+    >
+      {{ search_button_text }}
+    </button>
+  </form>
+  {% if show_popular %}
+    <div class="help-center__popular" data-help-popular>
+      <span class="help-center__popular-label">{{ popular_label }}</span>
+      <div class="help-center__popular-list">
+        {% for popular_line in popular_lines %}
+          {% assign popular_item = popular_line | strip %}
+          {% if popular_item != blank %}
+            <button type="button" class="help-center__popular-item" data-help-popular-item="{{ popular_item | escape }}">
+              {{ popular_item }}
+            </button>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+</section>

@@ -1,0 +1,41 @@
+{% doc %}
+  Renders the help center contact section and fallback contact cards.
+  @param {boolean} [show_contact]
+  @param {string} [contact_heading]
+  @param {string} [contact_cards]
+{% enddoc %}
+{% liquid
+  if show_contact == nil
+    assign show_contact = true
+  endif
+
+  assign contact_heading = contact_heading | default: ''
+  if contact_heading == blank
+    assign contact_heading = 'help_center.default_contact_heading' | t
+  endif
+
+  assign contact_lines = contact_cards | default: '' | newline_to_br | split: '<br />'
+%}
+{% if show_contact %}
+  <section class="help-center__contact" id="help-center-contact">
+    <h2 class="help-center__contact-heading">{{ contact_heading }}</h2>
+    <div class="help-center__contact-grid">
+      {% for contact_line in contact_lines %}
+        {% assign contact_item = contact_line | strip %}
+        {% if contact_item != blank %}
+          {% assign contact_parts = contact_item | split: '|' %}
+          {% assign contact_title = contact_parts[0] | strip %}
+          {% assign contact_text = contact_parts[1] | strip %}
+          {% assign contact_url = contact_parts[2] | strip %}
+          {% if contact_title != blank %}
+            {% render 'help-center-contact-card',
+              title: contact_title,
+              text: contact_text,
+              url: contact_url
+            %}
+          {% endif %}
+        {% endif %}
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}

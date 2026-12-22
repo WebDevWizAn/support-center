@@ -2,6 +2,9 @@
   "help_center": {
     "name": "帮助中心",
     "settings": {
+      "blocks_info": {
+        "content": "可将搜索区、锚点导航、产品支持、联系我们、热门搜索和联系卡片添加为独立区块。添加后会替换帮助中心里对应的默认内容。"
+      },
       "copy_header": { "content": "文案" },
       "heading": { "label": "标题" },
       "subheading": { "label": "副标题" },
@@ -57,6 +60,32 @@
       "content_width": { "label": "内容宽度" },
       "padding_top": { "label": "顶部填充" },
       "padding_bottom": { "label": "底部填充" }
+    }
+  },
+  "help_center_hero": {
+    "name": "搜索区"
+  },
+  "help_center_jump": {
+    "name": "锚点导航"
+  },
+  "help_center_products": {
+    "name": "产品支持"
+  },
+  "help_center_contact": {
+    "name": "联系我们"
+  },
+  "help_center_popular": {
+    "name": "热门搜索",
+    "settings": {
+      "label": { "label": "关键词" }
+    }
+  },
+  "help_center_card": {
+    "name": "联系卡片",
+    "settings": {
+      "title": { "label": "标题" },
+      "text": { "label": "说明" },
+      "url": { "label": "链接" }
     }
   }
 }

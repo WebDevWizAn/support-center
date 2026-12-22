@@ -1,0 +1,24 @@
+{% doc %}
+  Renders the help center product support section shell.
+  @param {string} [product_support_heading]
+  @param {string} [no_products_text]
+{% enddoc %}
+{% liquid
+  assign product_support_heading = product_support_heading | default: ''
+  if product_support_heading == blank
+    assign product_support_heading = 'help_center.default_product_support_heading' | t
+  endif
+
+  assign no_products_text = no_products_text | default: ''
+  if no_products_text == blank
+    assign no_products_text = 'help_center.no_support_products' | t
+  endif
+%}
+<section class="help-center__products" id="help-center-products">
+  <h2 class="help-center__products-heading">{{ product_support_heading }}</h2>
+  <div class="help-center__product-tabs" data-help-product-tabs></div>
+  <div class="help-center__product-feature" data-help-product-feature></div>
+  <p class="help-center__empty help-center__empty--products" data-help-products-empty hidden>
+    {{ no_products_text }}
+  </p>
+</section>
