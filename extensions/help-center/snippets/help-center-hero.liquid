@@ -48,20 +48,24 @@
     <p class="help-center__subheading">{{ subheading }}</p>
   {% endif %}
   <form class="help-center__search-form" data-help-search-form>
-    <input
-      class="help-center__search help-center__search--hero"
-      type="search"
-      name="q"
-      data-help-search-hero
-      placeholder="{{ search_placeholder | escape }}"
-      aria-label="{{ search_placeholder | escape }}"
-    >
+    <div class="help-center__search-field">
+      {% render 'help-center-icon', name: 'search' %}
+      <input
+        class="help-center__search help-center__search--hero"
+        type="search"
+        name="q"
+        data-help-search-hero
+        placeholder="{{ search_placeholder | escape }}"
+        aria-label="{{ search_placeholder | escape }}"
+      >
+    </div>
     <button
       class="help-center__search-btn"
       type="submit"
       data-help-search-submit
     >
-      {{ search_button_text }}
+      {% render 'help-center-icon', name: 'search' %}
+      <span>{{ search_button_text }}</span>
     </button>
   </form>
   {% if show_popular %}

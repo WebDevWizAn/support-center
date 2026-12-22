@@ -31,7 +31,7 @@
       "show_contact": { "label": "显示联系我们" },
       "contact_cards": {
         "label": "联系卡片",
-        "info": "每行一张卡片，格式：标题 | 说明 | 链接"
+        "info": "每行一张卡片，格式：标题 | 说明 | 链接。打开在线聊天可填 javascript:zE('messenger', 'open')"
       },
       "colors_header": { "content": "配色" },
       "color_background": { "label": "背景色" },

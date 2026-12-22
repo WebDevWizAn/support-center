@@ -16,9 +16,9 @@
 %}
 <section class="help-center__products" id="help-center-products">
   <h2 class="help-center__products-heading">{{ product_support_heading }}</h2>
-  <div class="help-center__product-tabs" data-help-product-tabs></div>
-  <div class="help-center__product-feature" data-help-product-feature></div>
+  <div class="help-center__product-grid help-center__product-grid--home" data-help-product-feature></div>
   <p class="help-center__empty help-center__empty--products" data-help-products-empty hidden>
-    {{ no_products_text }}
+    {% render 'help-center-icon', name: 'product', class: 'help-center__icon--empty' %}
+    <span>{{ no_products_text }}</span>
   </p>
 </section>

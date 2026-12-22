@@ -174,6 +174,7 @@
   data-search-placeholder="{{ search_placeholder | escape }}"
   data-empty-text="{{ empty_text | escape }}"
   data-no-products-text="{{ no_products_text | escape }}"
+  data-product-support-heading="{{ product_support_heading | escape }}"
   data-show-faq="{{ show_faq }}"
   data-show-videos="{{ show_videos }}"
   data-show-tutorials="{{ show_tutorials }}"
@@ -198,7 +199,13 @@
     --hc-padding-bottom: {{ padding_bottom }}px;
   "
 >
+  {% render 'help-center-icon-sprite' %}
   <div class="help-center__inner">
+    <nav
+      class="help-center__breadcrumb"
+      data-help-breadcrumb
+      aria-label="{{ 'help_center.breadcrumb_label' | t }}"
+    ></nav>
     <div class="help-center__view help-center__view--home" data-help-view-home>
       <div class="help-center__block help-center__block--hero" data-help-block="hero">
         {% render 'help-center-hero',
@@ -244,19 +251,24 @@
     <div class="help-center__view help-center__view--detail" data-help-view-detail hidden>
       <div class="help-center__detail-top">
         <button class="help-center__back" type="button" data-help-back>
-          {{ 'help_center.back_to_product_support' | t }}
+          {% render 'help-center-icon', name: 'back' %}
+          <span>{{ 'help_center.back_to_product_support' | t }}</span>
         </button>
         <form class="help-center__search-form help-center__search-form--compact" data-help-search-detail-form>
-          <input
-            class="help-center__search help-center__search--detail"
-            type="search"
-            name="q"
-            data-help-search-detail
-            placeholder="{{ search_placeholder | escape }}"
-            aria-label="{{ search_placeholder | escape }}"
-          >
+          <div class="help-center__search-field">
+            {% render 'help-center-icon', name: 'search' %}
+            <input
+              class="help-center__search help-center__search--detail"
+              type="search"
+              name="q"
+              data-help-search-detail
+              placeholder="{{ search_placeholder | escape }}"
+              aria-label="{{ search_placeholder | escape }}"
+            >
+          </div>
           <button class="help-center__search-btn" type="submit" data-help-search-detail-submit>
-            {{ search_button_text }}
+            {% render 'help-center-icon', name: 'search' %}
+            <span>{{ search_button_text }}</span>
           </button>
         </form>
       </div>
@@ -271,6 +283,7 @@
         <h1 class="help-center__section-title" data-help-detail-title></h1>
         <p class="help-center__summary" data-help-summary></p>
         <div class="help-center__product-grid help-center__product-grid--search" data-help-search-products></div>
+        <nav class="help-center__tabs" data-help-search-category-nav aria-label="{{ 'help_center.category_nav_label' | t }}"></nav>
         <div class="help-center__results" data-help-search-results></div>
       </div>
     </div>
@@ -279,7 +292,7 @@
       <div class="help-center__video-modal-backdrop" data-help-video-close></div>
       <div class="help-center__video-modal-content">
         <button class="help-center__video-modal-close" type="button" data-help-video-close aria-label="{{ 'help_center.close_video' | t }}">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
           </svg>
@@ -292,7 +305,7 @@
       <div class="help-center__tutorial-modal-backdrop" data-help-tutorial-close></div>
       <div class="help-center__tutorial-modal-content">
         <button class="help-center__tutorial-modal-close" type="button" data-help-tutorial-close aria-label="{{ 'help_center.close_content' | t }}">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
           </svg>
@@ -313,6 +326,7 @@
       "searchResultsFor": {{ 'help_center.search_results_for' | t | json }},
       "backToSupport": {{ 'help_center.back_to_support' | t | json }},
       "backToProductSupport": {{ 'help_center.back_to_product_support' | t | json }},
+      "breadcrumbLabel": {{ 'help_center.breadcrumb_label' | t | json }},
       "breadcrumbSupport": {{ 'help_center.breadcrumb_support' | t | json }},
       "breadcrumbProductSupport": {{ 'help_center.breadcrumb_product_support' | t | json }},
       "tabVideos": {{ 'help_center.tab_videos' | t | json }},

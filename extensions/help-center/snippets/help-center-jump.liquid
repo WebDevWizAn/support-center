@@ -35,19 +35,25 @@
 {% if show_jump_nav %}
   <nav class="help-center__jump" aria-label="{{ 'help_center.jump_nav_label' | t }}">
     <button type="button" class="help-center__jump-link" data-help-jump="help-center-products">
-      {{ jump_product_label }}
+      {% render 'help-center-icon', name: 'product' %}
+      <span>{{ jump_product_label }}</span>
     </button>
     {% if show_contact %}
       <button type="button" class="help-center__jump-link" data-help-jump="help-center-contact">
-        {{ jump_contact_label }}
+        {% render 'help-center-icon', name: 'chat' %}
+        <span>{{ jump_contact_label }}</span>
       </button>
     {% endif %}
     {% if order_tracking_url != blank %}
       <a class="help-center__jump-link" href="{{ order_tracking_url }}" target="_blank" rel="noopener">
-        {{ jump_order_label }}
+        {% render 'help-center-icon', name: 'order' %}
+        <span>{{ jump_order_label }}</span>
       </a>
     {% else %}
-      <span class="help-center__jump-link help-center__jump-link--static">{{ jump_order_label }}</span>
+      <span class="help-center__jump-link help-center__jump-link--static">
+        {% render 'help-center-icon', name: 'order' %}
+        <span>{{ jump_order_label }}</span>
+      </span>
     {% endif %}
   </nav>
 {% endif %}

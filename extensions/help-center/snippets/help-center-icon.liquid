@@ -1,0 +1,14 @@
+{% doc %}
+  Renders one help center icon from the iconfont sprite.
+  @param {string} name
+  @param {string} [class]
+{% enddoc %}
+{% liquid
+  assign icon_name = name | default: '' | strip
+  assign icon_class = class | default: '' | strip
+%}
+{% if icon_name != blank %}
+  <svg class="help-center__icon{% if icon_class != blank %} {{ icon_class }}{% endif %}" aria-hidden="true" focusable="false">
+    <use href="#hc-icon-{{ icon_name }}" xlink:href="#hc-icon-{{ icon_name }}"></use>
+  </svg>
+{% endif %}
