@@ -24,11 +24,19 @@
 
   assign icon_name = ''
   if is_chat_action or title_key contains 'chat'
-    assign icon_name = 'chat'
+    assign icon_name = 'contact-chat'
   elsif url_key contains 'tel:' or title_key contains 'phone'
-    assign icon_name = 'phone'
-  elsif url_key contains 'mailto:' or title_key contains 'mail' or title_key contains 'email' or title_key contains 'after-sale'
-    assign icon_name = 'email'
+    assign icon_name = 'contact-phone'
+  elsif title_key contains 'pre-sale' or title_key contains 'presale'
+    assign icon_name = 'contact-presale'
+  elsif title_key contains 'after-sale' or title_key contains 'aftersale'
+    assign icon_name = 'contact-aftersale'
+  elsif title_key contains 'marketing'
+    assign icon_name = 'contact-marketing'
+  elsif title_key contains 'distributor'
+    assign icon_name = 'contact-distributor'
+  elsif url_key contains 'mailto:' or title_key contains 'mail' or title_key contains 'email'
+    assign icon_name = 'contact-aftersale'
   endif
 %}
 {% if title != blank %}
@@ -40,7 +48,7 @@
       data-help-contact-action="{{ chat_action | escape }}"
     >
       {% if icon_name != blank %}
-        <span class="help-center__contact-card-icon">{% render 'help-center-icon', name: icon_name %}</span>
+        <span class="help-center__contact-card-icon">{% render 'help-center-icon', name: icon_name, class: 'help-center__icon--contact' %}</span>
       {% endif %}
       <h3>{{ title }}</h3>
       {% if text != blank %}<p>{{ text }}</p>{% endif %}
@@ -53,7 +61,7 @@
       {% if url contains 'http' %}target="_blank" rel="noopener"{% endif %}
     >
       {% if icon_name != blank %}
-        <span class="help-center__contact-card-icon">{% render 'help-center-icon', name: icon_name %}</span>
+        <span class="help-center__contact-card-icon">{% render 'help-center-icon', name: icon_name, class: 'help-center__icon--contact' %}</span>
       {% endif %}
       <h3>{{ title }}</h3>
       {% if text != blank %}<p>{{ text }}</p>{% endif %}
@@ -64,7 +72,7 @@
       data-help-block="contact-card"
     >
       {% if icon_name != blank %}
-        <span class="help-center__contact-card-icon">{% render 'help-center-icon', name: icon_name %}</span>
+        <span class="help-center__contact-card-icon">{% render 'help-center-icon', name: icon_name, class: 'help-center__icon--contact' %}</span>
       {% endif %}
       <h3>{{ title }}</h3>
       {% if text != blank %}<p>{{ text }}</p>{% endif %}
