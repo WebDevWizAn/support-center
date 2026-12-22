@@ -1,17 +1,22 @@
 .rich-text-editor__frame {
-  overflow: hidden;
+  overflow: visible;
   border: 1px solid #c9cccf;
   border-radius: 8px;
   background: #fff;
 }
 
 .rich-text-editor__toolbar {
+  position: sticky;
+  top: calc(-1 * var(--content-modal-body-padding-top, 16px));
+  z-index: 3;
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   padding: 8px;
   border-bottom: 1px solid #e3e3e3;
+  border-radius: 7px 7px 0 0;
   background: #f7f7f7;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04);
 }
 
 .rich-text-editor__toolbar button.rich-text-editor__tool {
@@ -139,7 +144,9 @@
 }
 
 .rich-text-editor__surface {
+  overflow: hidden;
   padding: 12px 14px;
+  border-radius: 0 0 7px 7px;
 }
 
 .rich-text-editor__surface .ProseMirror {

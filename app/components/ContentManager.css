@@ -45,8 +45,9 @@
 }
 
 .content-modal__body {
+  --content-modal-body-padding-top: 16px;
   overflow: auto;
-  padding: 16px 20px 20px;
+  padding: var(--content-modal-body-padding-top) 20px 20px;
 }
 
 .content-modal__footer {
