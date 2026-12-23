@@ -158,6 +158,40 @@ export function productAssociationValue(
   return fields[PRODUCT_FIELD_KEY] || fields[LEGACY_PRODUCT_FIELD_KEY] || "";
 }
 
+export function resolveStorefrontProductHandles(
+  fields: Record<string, string>,
+  products: StoreProduct[],
+  productIds: string[] = [],
+): string {
+  const tokens = [
+    ...parseProductTokens(fields[PRODUCT_FIELD_KEY] ?? ""),
+    ...parseProductTokens(fields[LEGACY_PRODUCT_FIELD_KEY] ?? ""),
+    ...productIds,
+  ];
+  if (tokens.length === 0) return "";
+
+  const resolved = resolveProductTokens(tokens.join(","), products);
+  const handles: string[] = [];
+  const seen = new Set<string>();
+
+  for (const product of resolved.products) {
+    const key = product.handle.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    handles.push(product.handle);
+  }
+
+  for (const token of resolved.unmatched) {
+    if (!token || isProductGid(token) || /^\d+$/.test(token)) continue;
+    const key = token.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    handles.push(token);
+  }
+
+  return formatProductHandles(handles);
+}
+
 export function formatProductHandles(handles: string[]): string {
   return handles.join(",");
 }

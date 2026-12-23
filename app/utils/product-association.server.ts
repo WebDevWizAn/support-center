@@ -7,6 +7,7 @@ import {
   LEGACY_PRODUCT_FIELD_KEY,
   PRODUCT_FIELD_KEY,
   resolveProductTokens,
+  resolveStorefrontProductHandles,
   type StoreProduct,
 } from "./products.shared";
 
@@ -113,16 +114,21 @@ export async function migrateLegacyProductAssociations(
 export async function backfillStorefrontProductHandles(
   admin: AdminApiContext,
   entries: MetaobjectEntry[],
-  limit = 100,
+  products: StoreProduct[],
+  limit = 250,
 ): Promise<number> {
   let updated = 0;
 
   for (const entry of entries) {
     if (updated >= limit) break;
 
-    const handles = (entry.fields[PRODUCT_FIELD_KEY] ?? "").trim();
+    const handles = resolveStorefrontProductHandles(
+      entry.fields,
+      products,
+      entry.productIds,
+    );
     const stored = (entry.fields[LEGACY_PRODUCT_FIELD_KEY] ?? "").trim();
-    if (!handles || stored) continue;
+    if (!handles || stored === handles) continue;
 
     await updateMetaobjectFields(admin, entry.id, [
       { key: LEGACY_PRODUCT_FIELD_KEY, value: handles },

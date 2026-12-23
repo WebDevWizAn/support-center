@@ -2,11 +2,17 @@ import type { AdminApiContext } from "@shopify/shopify-app-react-router/server";
 import type { ContentGroup } from "./product-content.server";
 import {
   entryIncludesProduct,
+  parseProductHandles,
   productAssociationValue,
+  resolveStorefrontProductHandles,
   type StoreProduct,
 } from "./products.shared";
+import type { MetaobjectEntry } from "./metaobjects.server";
 
 export const HELP_CENTER_PRODUCTS_METAFIELD_KEY = "help_center_products";
+export const HELP_CENTER_CATALOG_METAOBJECT_TYPE = "$app:help_center_catalog";
+export const HELP_CENTER_CATALOG_METAOBJECT_HANDLE = "storefront";
+export const HELP_CENTER_CATALOG_PAYLOAD_FIELD = "payload";
 
 export interface HelpCenterCatalogProduct {
   handle: string;
@@ -15,6 +21,11 @@ export interface HelpCenterCatalogProduct {
   imageUrl: string;
   url: string;
   storefrontVisible: boolean;
+}
+
+export interface HelpCenterCatalogPayload {
+  products: HelpCenterCatalogProduct[];
+  entries: Record<string, string>;
 }
 
 function truncateDescription(value: string): string {
@@ -28,6 +39,25 @@ function isStorefrontVisible(product: StoreProduct): boolean {
   return Boolean(product.onlineStoreUrl);
 }
 
+function catalogEntryKey(id: string): string {
+  const match = String(id).match(/(\d+)(?:\?.*)?$/);
+  return match?.[1] ?? id;
+}
+
+function entryHasProduct(
+  entry: MetaobjectEntry,
+  product: StoreProduct,
+  products: StoreProduct[],
+): boolean {
+  if (entryIncludesProduct(productAssociationValue(entry.fields), product)) {
+    return true;
+  }
+
+  return parseProductHandles(
+    resolveStorefrontProductHandles(entry.fields, products, entry.productIds),
+  ).includes(product.handle);
+}
+
 export function buildHelpCenterCatalog(
   products: StoreProduct[],
   groups: ContentGroup[],
@@ -35,9 +65,7 @@ export function buildHelpCenterCatalog(
   return products
     .filter((product) =>
       groups.some((group) =>
-        group.entries.some((entry) =>
-          entryIncludesProduct(productAssociationValue(entry.fields), product),
-        ),
+        group.entries.some((entry) => entryHasProduct(entry, product, products)),
       ),
     )
     .map((product) => ({
@@ -51,13 +79,128 @@ export function buildHelpCenterCatalog(
     .sort((left, right) => left.title.localeCompare(right.title));
 }
 
-export async function syncHelpCenterCatalog(
-  admin: AdminApiContext,
+export function buildHelpCenterCatalogPayload(
   products: StoreProduct[],
   groups: ContentGroup[],
+): HelpCenterCatalogPayload {
+  const entries: Record<string, string> = {};
+
+  for (const group of groups) {
+    for (const entry of group.entries) {
+      const handles = resolveStorefrontProductHandles(
+        entry.fields,
+        products,
+        entry.productIds,
+      );
+      if (!handles) continue;
+      entries[catalogEntryKey(entry.id)] = handles;
+    }
+  }
+
+  return {
+    products: buildHelpCenterCatalog(products, groups),
+    entries,
+  };
+}
+
+async function readAdminJson(response: Response): Promise<{
+  data?: Record<string, unknown>;
+  errors?: Array<{ message?: string }>;
+}> {
+  return (await response.json()) as {
+    data?: Record<string, unknown>;
+    errors?: Array<{ message?: string }>;
+  };
+}
+
+async function syncHelpCenterCatalogMetaobject(
+  admin: AdminApiContext,
+  payload: HelpCenterCatalogPayload,
 ): Promise<void> {
-  const catalog = buildHelpCenterCatalog(products, groups);
-  const nextValue = JSON.stringify(catalog);
+  const nextValue = JSON.stringify(payload);
+  const currentResponse = await admin.graphql(
+    `#graphql
+      query SupportCenterHelpCenterCatalogMetaobject($handle: MetaobjectHandleInput!) {
+        metaobjectByHandle(handle: $handle) {
+          payload: field(key: "payload") {
+            jsonValue
+          }
+        }
+      }`,
+    {
+      variables: {
+        handle: {
+          type: HELP_CENTER_CATALOG_METAOBJECT_TYPE,
+          handle: HELP_CENTER_CATALOG_METAOBJECT_HANDLE,
+        },
+      },
+    },
+  );
+  const currentJson = await readAdminJson(currentResponse);
+  if (currentJson.errors?.length) {
+    throw new Error(
+      currentJson.errors.map((error) => error.message ?? "catalog query failed").join(", "),
+    );
+  }
+
+  const currentPayload = (
+    currentJson.data?.metaobjectByHandle as
+      | { payload?: { jsonValue?: unknown } | null }
+      | null
+      | undefined
+  )?.payload?.jsonValue;
+  if (JSON.stringify(currentPayload ?? null) === nextValue) return;
+
+  const response = await admin.graphql(
+    `#graphql
+      mutation SupportCenterUpsertHelpCenterCatalog(
+        $handle: MetaobjectHandleInput!
+        $values: JSON!
+      ) {
+        metaobjectUpsert(handle: $handle, values: $values) {
+          metaobject {
+            handle
+          }
+          userErrors {
+            field
+            message
+          }
+        }
+      }`,
+    {
+      variables: {
+        handle: {
+          type: HELP_CENTER_CATALOG_METAOBJECT_TYPE,
+          handle: HELP_CENTER_CATALOG_METAOBJECT_HANDLE,
+        },
+        values: {
+          payload: nextValue,
+        },
+      },
+    },
+  );
+  const json = await readAdminJson(response);
+  if (json.errors?.length) {
+    throw new Error(
+      json.errors.map((error) => error.message ?? "catalog upsert failed").join(", "),
+    );
+  }
+  const userErrors =
+    (
+      json.data?.metaobjectUpsert as
+        | { userErrors?: Array<{ message: string }> }
+        | undefined
+    )?.userErrors ?? [];
+  if (userErrors.length > 0) {
+    throw new Error(userErrors.map((error) => error.message).join(", "));
+  }
+}
+
+async function syncHelpCenterCatalogMetafield(
+  admin: AdminApiContext,
+  products: HelpCenterCatalogProduct[],
+): Promise<void> {
+  const nextValue = JSON.stringify(products);
 
   const shopResponse = await admin.graphql(
     `#graphql
@@ -117,5 +260,30 @@ export async function syncHelpCenterCatalog(
   const userErrors = json.data?.metafieldsSet?.userErrors ?? [];
   if (userErrors.length > 0) {
     throw new Error(userErrors.map((error) => error.message).join(", "));
+  }
+}
+
+export async function syncHelpCenterCatalog(
+  admin: AdminApiContext,
+  products: StoreProduct[],
+  groups: ContentGroup[],
+): Promise<void> {
+  const payload = buildHelpCenterCatalogPayload(products, groups);
+  const errors: string[] = [];
+
+  try {
+    await syncHelpCenterCatalogMetaobject(admin, payload);
+  } catch (error) {
+    errors.push(error instanceof Error ? error.message : String(error));
+  }
+
+  try {
+    await syncHelpCenterCatalogMetafield(admin, payload.products);
+  } catch (error) {
+    errors.push(error instanceof Error ? error.message : String(error));
+  }
+
+  if (errors.length === 2) {
+    throw new Error(errors.join("; "));
   }
 }

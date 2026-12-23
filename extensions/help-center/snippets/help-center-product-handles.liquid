@@ -1,26 +1,69 @@
 {% doc %}
-  Returns comma-separated product handles from stored handles, with a product-reference fallback.
-  Stored handles stay available when a product is draft, archived, or unpublished.
+  Returns comma-separated product handles for storefront matching.
+  Catalog handles, stored handles, and live product references are merged so draft, archived, and unpublished products stay associated.
   @param {object} [products] - Product reference, product reference list, or blank
   @param {string} [legacy] - Stored comma-separated product handles or titles
+  @param {number} [entry_id] - Metaobject numeric ID used to look up catalog handles
+  @param {object} [entry_product_map] - Catalog map of metaobject ID to product handles
 {% enddoc %}
 {%- liquid
   assign product_handles = ''
+  assign seen_handles = ','
+  assign mapped_handles = ''
 
-  if legacy != blank
-    assign product_handles = legacy
+  if entry_product_map != blank and entry_id != blank
+    assign entry_map_key = entry_id | append: ''
+    assign mapped_handles = entry_product_map[entry_map_key]
   endif
 
-  if product_handles == blank and products != blank
+  assign combined_handles = ''
+  if mapped_handles != blank
+    assign combined_handles = mapped_handles
+  endif
+  if legacy != blank
+    if combined_handles != blank
+      assign combined_handles = combined_handles | append: ','
+    endif
+    assign combined_handles = combined_handles | append: legacy
+  endif
+
+  assign combined_list = combined_handles | split: ','
+  for raw_handle in combined_list
+    assign product_handle = raw_handle | strip
+    if product_handle != blank
+      assign handle_needle = ',' | append: product_handle | append: ','
+      unless seen_handles contains handle_needle
+        if product_handles != blank
+          assign product_handles = product_handles | append: ','
+        endif
+        assign product_handles = product_handles | append: product_handle
+        assign seen_handles = seen_handles | append: product_handle | append: ','
+      endunless
+    endif
+  endfor
+
+  if products != blank
     if products.handle != blank
-      assign product_handles = products.handle
+      assign product_handle = products.handle | strip
+      assign handle_needle = ',' | append: product_handle | append: ','
+      unless seen_handles contains handle_needle
+        if product_handles != blank
+          assign product_handles = product_handles | append: ','
+        endif
+        assign product_handles = product_handles | append: product_handle
+      endunless
     else
       for linked_product in products
         if linked_product.handle != blank
-          if product_handles != blank
-            assign product_handles = product_handles | append: ','
-          endif
-          assign product_handles = product_handles | append: linked_product.handle
+          assign product_handle = linked_product.handle | strip
+          assign handle_needle = ',' | append: product_handle | append: ','
+          unless seen_handles contains handle_needle
+            if product_handles != blank
+              assign product_handles = product_handles | append: ','
+            endif
+            assign product_handles = product_handles | append: product_handle
+            assign seen_handles = seen_handles | append: product_handle | append: ','
+          endunless
         endif
       endfor
     endif

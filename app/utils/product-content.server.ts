@@ -54,7 +54,7 @@ export async function loadProductContent(
 
   const entries = groups.flatMap((group) => group.entries);
   await migrateLegacyProductAssociations(admin, products, entries);
-  await backfillStorefrontProductHandles(admin, entries);
+  await backfillStorefrontProductHandles(admin, entries, products);
   try {
     await syncHelpCenterCatalog(admin, products, groups);
   } catch {

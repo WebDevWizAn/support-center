@@ -420,6 +420,8 @@
   <script type="application/json" data-help-center-entries>
     [
       {%- assign first_item = true -%}
+      {%- assign help_center_catalog_payload = shop.metaobjects['$app:help_center_catalog']['storefront'].payload.value -%}
+      {%- assign help_center_entry_products = help_center_catalog_payload.entries -%}
       {%- paginate shop.metaobjects['$app:faq'].values by 250 -%}
       {%- for entry in shop.metaobjects['$app:faq'].values -%}
         {%- if entry.published.value -%}
@@ -428,7 +430,7 @@
           {%- assign answer_source = entry.answer_html.value | default: entry.answer.value -%}
           {%- capture body_html -%}{{ answer_source }}{%- endcapture -%}
           {%- assign answer_text = answer_source | strip_html -%}
-          {%- capture product_handles -%}{% render 'help-center-product-handles', products: entry.products.value, legacy: entry.product_model.value %}{%- endcapture -%}
+          {%- capture product_handles -%}{% render 'help-center-product-handles', products: entry.products.value, legacy: entry.product_model.value, entry_id: entry.system.id, entry_product_map: help_center_entry_products %}{%- endcapture -%}
           {%- capture product_search_text -%}{% render 'help-center-product-search-text', handles: product_handles %}{%- endcapture -%}
           {
             "type": "faq",
@@ -448,7 +450,7 @@
         {%- if entry.published.value -%}
           {%- unless first_item -%},{%- endunless -%}
           {%- assign first_item = false -%}
-          {%- capture product_handles -%}{% render 'help-center-product-handles', products: entry.products.value, legacy: entry.product_model.value %}{%- endcapture -%}
+          {%- capture product_handles -%}{% render 'help-center-product-handles', products: entry.products.value, legacy: entry.product_model.value, entry_id: entry.system.id, entry_product_map: help_center_entry_products %}{%- endcapture -%}
           {%- capture product_search_text -%}{% render 'help-center-product-search-text', handles: product_handles %}{%- endcapture -%}
           {%- assign description_text = entry.description.value | strip_html -%}
           {
@@ -473,7 +475,7 @@
           {%- assign first_item = false -%}
           {%- capture body_html -%}{{ entry.body.value }}{%- endcapture -%}
           {%- assign body_text = entry.body.value | strip_html -%}
-          {%- capture product_handles -%}{% render 'help-center-product-handles', products: entry.products.value, legacy: entry.product_model.value %}{%- endcapture -%}
+          {%- capture product_handles -%}{% render 'help-center-product-handles', products: entry.products.value, legacy: entry.product_model.value, entry_id: entry.system.id, entry_product_map: help_center_entry_products %}{%- endcapture -%}
           {%- capture product_search_text -%}{% render 'help-center-product-search-text', handles: product_handles %}{%- endcapture -%}
           {
             "type": "tutorial",
@@ -496,7 +498,7 @@
           {%- assign troubleshooting_source = entry.body_html.value | default: entry.body.value -%}
           {%- capture body_html -%}{{ troubleshooting_source }}{%- endcapture -%}
           {%- assign body_text = troubleshooting_source | strip_html -%}
-          {%- capture product_handles -%}{% render 'help-center-product-handles', products: entry.products.value, legacy: entry.product_model.value %}{%- endcapture -%}
+          {%- capture product_handles -%}{% render 'help-center-product-handles', products: entry.products.value, legacy: entry.product_model.value, entry_id: entry.system.id, entry_product_map: help_center_entry_products %}{%- endcapture -%}
           {%- capture product_search_text -%}{% render 'help-center-product-search-text', handles: product_handles %}{%- endcapture -%}
           {
             "type": "troubleshooting",
@@ -516,7 +518,7 @@
         {%- if entry.published.value -%}
           {%- unless first_item -%},{%- endunless -%}
           {%- assign first_item = false -%}
-          {%- capture product_handles -%}{% render 'help-center-product-handles', products: entry.products.value, legacy: entry.product_model.value %}{%- endcapture -%}
+          {%- capture product_handles -%}{% render 'help-center-product-handles', products: entry.products.value, legacy: entry.product_model.value, entry_id: entry.system.id, entry_product_map: help_center_entry_products %}{%- endcapture -%}
           {%- capture product_search_text -%}{% render 'help-center-product-search-text', handles: product_handles %}{%- endcapture -%}
           {%- assign description_text = entry.description.value | strip_html -%}
           {
@@ -541,7 +543,7 @@
           {%- assign first_item = false -%}
           {%- capture body_html -%}{{ entry.release_notes | metafield_tag }}{%- endcapture -%}
           {%- assign release_text = entry.release_notes | metafield_text -%}
-          {%- capture product_handles -%}{% render 'help-center-product-handles', products: entry.products.value, legacy: entry.product_model.value %}{%- endcapture -%}
+          {%- capture product_handles -%}{% render 'help-center-product-handles', products: entry.products.value, legacy: entry.product_model.value, entry_id: entry.system.id, entry_product_map: help_center_entry_products %}{%- endcapture -%}
           {%- capture product_search_text -%}{% render 'help-center-product-search-text', handles: product_handles %}{%- endcapture -%}
           {%- assign compatible_text = entry.compatible_products.value | strip_html -%}
           {

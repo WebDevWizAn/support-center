@@ -319,6 +319,17 @@ name = "Help Center Products"
 description = "Product cards for the help center storefront, including unpublished products"
 access.storefront = "public_read"
 
+[metaobjects.app.help_center_catalog]
+name = "Help Center Catalog"
+description = "Storefront product cards and content associations, including unpublished products"
+
+  [metaobjects.app.help_center_catalog.access]
+  storefront = "public_read"
+
+[metaobjects.app.help_center_catalog.fields.payload]
+name = "Payload"
+type = "json"
+
 [webhooks]
 api_version = "2026-10"
 
