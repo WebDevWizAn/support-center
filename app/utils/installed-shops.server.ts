@@ -1,4 +1,3 @@
-import prisma from "../db.server";
 import { normalizeShopDomain } from "./sites.shared";
 
 interface ShopRow {
@@ -41,6 +40,7 @@ async function listD1Shops(db: D1Database): Promise<string[]> {
 }
 
 async function listPrismaShops(): Promise<string[]> {
+  const { default: prisma } = await import("../db.server");
   const rows = await prisma.session.findMany({
     where: { isOnline: false },
     select: { shop: true, accessToken: true },
