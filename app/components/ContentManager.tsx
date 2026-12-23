@@ -79,6 +79,28 @@ function emptyValues(config: ContentTypeConfig): FieldValues {
   return values;
 }
 
+function applyTranslatedFormValues(
+  config: ContentTypeConfig,
+  current: FieldValues,
+  translated: Record<string, string>,
+): FieldValues {
+  const next = { ...current };
+  for (const field of config.fields) {
+    if (!(field.key in translated)) continue;
+    const value = translated[field.key] ?? "";
+    if (field.inputType === "richtext") {
+      next[field.key] = richTextToHtml(value);
+    } else if (field.inputType === "textarea") {
+      next[field.key] = multilineToEditorHtml(value);
+    } else if (field.inputType === "html") {
+      next[field.key] = isRichTextJson(value) ? richTextToHtml(value) : value;
+    } else {
+      next[field.key] = value;
+    }
+  }
+  return next;
+}
+
 function valuesFromEntry(
   config: ContentTypeConfig,
   entry: MetaobjectEntry,
@@ -447,8 +469,10 @@ function ContentForm({
   isSubmitting,
   translating,
   canSave,
+  aiTranslating,
   onChange,
   onSave,
+  onAiTranslate,
   onClose,
 }: {
   mode: ModalMode;
@@ -458,8 +482,10 @@ function ContentForm({
   isSubmitting: boolean;
   translating: boolean;
   canSave: boolean;
+  aiTranslating: boolean;
   onChange: (key: string, value: string) => void;
   onSave: () => void;
+  onAiTranslate: () => void;
   onClose: () => void;
 }) {
   const { t } = useI18n();
@@ -537,11 +563,21 @@ function ContentForm({
           <s-button variant="secondary" onClick={onClose}>
             {t("contentManager.cancel")}
           </s-button>
+          {translating && mode === "edit" ? (
+            <s-button
+              variant="secondary"
+              onClick={onAiTranslate}
+              disabled={isSubmitting || aiTranslating || !canSave}
+              loading={aiTranslating}
+            >
+              {t("contentManager.aiTranslate")}
+            </s-button>
+          ) : null}
           <s-button
             variant="primary"
             onClick={onSave}
-            disabled={isSubmitting || !canSave}
-            loading={isSubmitting}
+            disabled={isSubmitting || aiTranslating || !canSave}
+            loading={isSubmitting && !aiTranslating}
           >
             {submitLabel}
           </s-button>
@@ -743,7 +779,13 @@ export default function ContentManager({
   const canSaveTranslation =
     !translating ||
     Boolean(selectedLanguage?.available && selectedLanguage?.published);
-  const fetcher = useFetcher<{ ok?: boolean; message?: string }>();
+  const fetcher = useFetcher<{
+    ok?: boolean;
+    message?: string;
+    keepOpen?: boolean;
+    translatedValues?: Record<string, string>;
+  }>();
+  const aiFetcher = useFetcher<{ ok?: boolean; message?: string }>();
   const presetProduct = searchParams.get("product") ?? "";
   const filteredProduct = products.find((product) => product.handle === presetProduct);
   const filteredProductTitle = filteredProduct?.title || presetProduct;
@@ -774,6 +816,14 @@ export default function ContentManager({
   }, [visibleEntries]);
 
   const isSubmitting = fetcher.state !== "idle";
+  const [aiBulkProgress, setAiBulkProgress] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
+  const aiWaiter = useRef<{
+    resolve: (value: { ok?: boolean; message?: string }) => void;
+  } | null>(null);
+  const aiSawBusy = useRef(false);
 
   const tableColumns = useMemo(() => getTableColumns(config), [config]);
 
@@ -794,7 +844,14 @@ export default function ContentManager({
         isError: fetcher.data.ok === false,
       });
 
-      if (fetcher.data.ok) {
+      if (fetcher.data.ok && fetcher.data.translatedValues) {
+        setFormValues((current) =>
+          applyTranslatedFormValues(config, current, fetcher.data?.translatedValues ?? {}),
+        );
+        return;
+      }
+
+      if (fetcher.data.ok && !fetcher.data.keepOpen) {
         setFormValues(emptyValues(config));
         setFormOpen(false);
         setEditingId(null);
@@ -877,6 +934,73 @@ export default function ContentManager({
     formData.set("intent", "delete");
     formData.set("id", id);
     fetcher.submit(formData, { method: "post" });
+  };
+
+  useEffect(() => {
+    if (!aiWaiter.current) return;
+    if (aiFetcher.state !== "idle") {
+      aiSawBusy.current = true;
+      return;
+    }
+    if (!aiSawBusy.current) return;
+    aiWaiter.current.resolve(aiFetcher.data ?? {});
+    aiWaiter.current = null;
+    aiSawBusy.current = false;
+  }, [aiFetcher.state, aiFetcher.data]);
+
+  const submitAiAction = (intent: string, id: string) => {
+    const formData = new FormData();
+    formData.set("intent", intent);
+    formData.set("id", id);
+    formData.set("contentLocale", selectedLanguage?.code ?? "primary");
+    return new Promise<{ ok?: boolean; message?: string }>((resolve) => {
+      aiSawBusy.current = false;
+      aiWaiter.current = { resolve };
+      aiFetcher.submit(formData, { method: "post" });
+    });
+  };
+
+  const handleAiTranslate = () => {
+    if (!editingId || !translating) return;
+    const formData = new FormData();
+    formData.set("intent", "ai-translate");
+    formData.set("id", editingId);
+    formData.set("contentLocale", selectedLanguage?.code ?? "primary");
+    fetcher.submit(formData, { method: "post" });
+  };
+
+  const handleAiTranslateAll = async () => {
+    if (!translating || !canSaveTranslation || aiBulkProgress) return;
+    const pending = orderedEntries.filter(
+      (entry) => entry.translationStatus !== "translated",
+    );
+    if (pending.length === 0) {
+      shopify.toast.show(t("messages.aiTranslateNone"));
+      return;
+    }
+
+    setAiBulkProgress({ done: 0, total: pending.length });
+    let completed = 0;
+    try {
+      for (const entry of pending) {
+        const result = await submitAiAction("ai-translate-save", entry.id);
+        if (!result.ok) {
+          throw new Error(result.message || t("messages.somethingWrong"));
+        }
+        completed += 1;
+        setAiBulkProgress({ done: completed, total: pending.length });
+      }
+      shopify.toast.show(t("messages.aiTranslateDone", { count: completed }));
+    } catch (error) {
+      shopify.toast.show(
+        t("messages.aiTranslateFailed", {
+          message: error instanceof Error ? error.message : t("messages.somethingWrong"),
+        }),
+        { isError: true },
+      );
+    } finally {
+      setAiBulkProgress(null);
+    }
   };
 
   return (
@@ -990,7 +1114,23 @@ export default function ContentManager({
           <s-grid gridTemplateColumns="1fr auto" gap="base" alignItems="center">
             <s-paragraph>{config.description}</s-paragraph>
             {translating ? (
-              <s-text tone="neutral">{t("contentManager.createInDefaultLanguage")}</s-text>
+              <s-stack direction="inline" gap="small" alignItems="center">
+                <s-text color="subdued">
+                  {aiBulkProgress
+                    ? t("contentManager.aiTranslating", aiBulkProgress)
+                    : t("contentManager.createInDefaultLanguage")}
+                </s-text>
+                <s-button
+                  variant="primary"
+                  onClick={() => {
+                    void handleAiTranslateAll();
+                  }}
+                  disabled={!canSaveTranslation || Boolean(aiBulkProgress) || isSubmitting}
+                  loading={Boolean(aiBulkProgress)}
+                >
+                  {t("contentManager.aiTranslateAll")}
+                </s-button>
+              </s-stack>
             ) : (
               <s-button variant="primary" onClick={openCreateModal}>
                 {t("common.add", { name: config.singularName })}
@@ -1163,8 +1303,13 @@ export default function ContentManager({
         isSubmitting={isSubmitting}
         translating={translating}
         canSave={canSaveTranslation}
+        aiTranslating={
+          fetcher.state !== "idle" &&
+          fetcher.formData?.get("intent") === "ai-translate"
+        }
         onChange={updateFormValue}
         onSave={handleSave}
+        onAiTranslate={handleAiTranslate}
         onClose={closeModal}
       />
     ) : null}

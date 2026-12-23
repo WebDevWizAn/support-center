@@ -34,6 +34,10 @@ import {
   resolveSelectedLanguage,
   saveContentTranslation,
 } from "./translations.server";
+import {
+  translateAndSaveContentEntry,
+  translateContentEntry,
+} from "./ai-translate.server";
 
 function isYoutubeUrl(value: string): boolean {
   return /(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)[^&?/]+/.test(value);
@@ -273,10 +277,55 @@ export async function contentAction(
       return { ok: true, message: t("messages.reordered") };
     }
 
+    if (intent === "ai-translate" || intent === "ai-translate-save") {
+      if (selectedLanguage.primary) {
+        return { ok: false, message: t("messages.aiTranslateNeedLanguage") };
+      }
+      if (!selectedLanguage.available) {
+        return { ok: false, message: t("messages.localeUnavailable") };
+      }
+      if (intent === "ai-translate-save" && !selectedLanguage.published) {
+        return { ok: false, message: t("messages.localeUnpublished") };
+      }
+
+      const id = String(formData.get("id") ?? "");
+      if (!id) {
+        throw new Error(t("messages.missingEntryId"));
+      }
+
+      if (intent === "ai-translate-save") {
+        await translateAndSaveContentEntry(
+          admin,
+          contentKey,
+          id,
+          selectedLanguage.code,
+        );
+        return { ok: true, message: t("messages.aiTranslateSaved") };
+      }
+
+      const translatedValues = await translateContentEntry(
+        admin,
+        contentKey,
+        id,
+        selectedLanguage.code,
+      );
+      return {
+        ok: true,
+        keepOpen: true,
+        translatedValues,
+        message: t("messages.aiTranslateReady"),
+      };
+    }
+
     return { ok: false, message: t("messages.unknownAction") };
   } catch (error) {
+    const raw = error instanceof Error ? error.message : "";
     const message =
-      error instanceof Error ? error.message : t("messages.somethingWrong");
+      raw === "missing_entry"
+        ? t("messages.missingEntryId")
+        : raw === "AI translation is not configured."
+          ? t("messages.aiTranslateNotConfigured")
+          : raw || t("messages.somethingWrong");
     return { ok: false, message };
   }
 }

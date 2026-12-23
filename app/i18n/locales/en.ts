@@ -112,6 +112,9 @@ export const en: MessageTree = {
     localeUnavailable: "This language is not enabled in the shop. Add it in Shopify language settings before translating.",
     localeUnpublished: "This language is not published yet. Publish it in Shopify admin before translations appear on the storefront.",
     translationReadOnly: "Product, order, and publish status stay read-only while translating.",
+    aiTranslate: "AI translate",
+    aiTranslateAll: "AI translate untranslated",
+    aiTranslating: "Translating {{done}} / {{total}}",
     sharedFields: "Shared details",
   },
   fields: {
@@ -264,6 +267,13 @@ export const en: MessageTree = {
     localeUnpublished: "This language is not published yet. Publish it in Shopify admin before translations appear on the storefront.",
     translationSaved: "Translation saved.",
     translationLoadFailed: "Could not load shop languages or translations. Reauthorize the app and try again.",
+    aiTranslateNeedLanguage: "Switch to the target language before using AI translation.",
+    aiTranslateReady: "AI translation is filled in. Review it, then save.",
+    aiTranslateSaved: "AI translation saved.",
+    aiTranslateDone: "Finished AI translation for {{count}} entries.",
+    aiTranslateNone: "There are no untranslated entries.",
+    aiTranslateFailed: "AI translation failed: {{message}}",
+    aiTranslateNotConfigured: "AI translation is not configured.",
   },
   placeholders: {
     faq_title: "How do I reset my device?",

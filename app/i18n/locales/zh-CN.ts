@@ -111,6 +111,9 @@ export const zhCN: MessageTree = {
     localeUnavailable: "店铺尚未启用该语言。请到 Shopify 后台的语言设置中添加后再翻译。",
     localeUnpublished: "该语言尚未发布。请到 Shopify 后台发布后再在前台显示译文。",
     translationReadOnly: "翻译语言下，产品、排序和发布状态保持只读。",
+    aiTranslate: "AI 翻译",
+    aiTranslateAll: "AI 翻译未译内容",
+    aiTranslating: "正在翻译 {{done}} / {{total}}",
     sharedFields: "共用信息",
   },
   fields: {
@@ -263,6 +266,13 @@ export const zhCN: MessageTree = {
     localeUnpublished: "该语言尚未发布。请到 Shopify 后台发布后再在前台显示译文。",
     translationSaved: "译文已保存。",
     translationLoadFailed: "无法读取店铺语言或译文。请重新授权应用后再试。",
+    aiTranslateNeedLanguage: "请先切换到要翻译的目标语言。",
+    aiTranslateReady: "AI 译文已填入，请检查后保存。",
+    aiTranslateSaved: "AI 译文已保存。",
+    aiTranslateDone: "已完成 {{count}} 条 AI 翻译。",
+    aiTranslateNone: "当前没有未翻译内容。",
+    aiTranslateFailed: "AI 翻译失败：{{message}}",
+    aiTranslateNotConfigured: "尚未配置 AI 翻译服务。",
   },
   placeholders: {
     faq_title: "如何重置设备？",
