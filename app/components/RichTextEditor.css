@@ -260,6 +260,11 @@
   max-width: 100%;
 }
 
+.rich-text-editor__content img,
+.rich-text-editor__content video {
+  height: auto;
+}
+
 .rich-text-editor__content iframe {
   pointer-events: none;
 }
