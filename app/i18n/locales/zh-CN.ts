@@ -13,6 +13,7 @@ export const zhCN: MessageTree = {
     manuals: "User manual",
     firmware: "Maintenance",
     import: "Zendesk 导入",
+    sites: "站点管理",
   },
   dashboard: {
     title: "帮助中心",
@@ -350,5 +351,47 @@ export const zhCN: MessageTree = {
       imageUploadFailed: "图片上传到店铺失败，请重试。",
       generic: "无法完成 Zendesk 导入，请检查地址后重试。",
     },
+  },
+  sites: {
+    title: "站点管理",
+    open: "打开站点管理",
+    dashboardBody:
+      "内容只在 US 主站维护。子站安装应用后只渲染前台页面，并按站点语言读取主站内容。",
+    overviewHeading: "内容一致性",
+    intro:
+      "所有帮助中心内容只写入 US 主站元对象。法语、德语译文也保存在主站，子站按各自语言读取。",
+    consistencyHeading: "只写主站",
+    consistencyBody:
+      "子站后台不能编辑内容。英国、欧洲、澳洲站读取英文，法国站读取法语译文，德国站读取德语译文。",
+    localeReady: "{{language}} 语言已在主站启用",
+    localeMissing: "{{language}} 语言尚未在主站启用",
+    translationProgress: "{{language}} 译文进度：{{translated}} / {{total}}",
+    tableHeading: "站点状态",
+    columnSite: "站点",
+    columnRole: "角色",
+    columnLanguage: "语言",
+    columnInstall: "安装",
+    columnStorefront: "前台页面",
+    roleContent: "主站，可编辑",
+    roleReplica: "子站，只渲染",
+    installed: "已安装",
+    notInstalled: "未安装",
+    storefrontWaiting: "等待安装",
+    storefrontReady: "已就绪",
+    storefrontNeedsScopes: "需要授权",
+    storefrontMissing: "页面未就绪",
+    openStorefront: "打开前台",
+    actionsHeading: "子站前台",
+    actionsBody:
+      "为已安装应用的子站创建帮助中心模板和页面。子站页面会读取 US 主站内容。",
+    setupReplicas: "为已安装子站创建前台页面",
+    replicaHeading: "此站点只负责渲染",
+    replicaBody:
+      "{{site}} 不编辑帮助中心内容。前台会按 {{language}} 读取 US 主站已发布内容。",
+    replicaRenderOnly:
+      "请在 US 主站应用中维护内容、翻译和产品关联。本站只需保证帮助中心页面可用。",
+    proxyScopeMissing:
+      "需要授权应用代理权限，子站才能读取主站帮助中心内容。",
+    proxyScopeGrant: "授权应用代理",
   },
 };

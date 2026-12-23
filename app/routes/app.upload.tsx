@@ -1,5 +1,6 @@
 import type { ActionFunctionArgs } from "react-router";
 import { authenticate } from "../shopify.server";
+import { isContentShop } from "../utils/sites.shared";
 
 function graphqlError(payload: unknown): string | null {
   if (!payload || typeof payload !== "object" || !("errors" in payload)) return null;
@@ -8,7 +9,10 @@ function graphqlError(payload: unknown): string | null {
 }
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { admin } = await authenticate.admin(request);
+  const { admin, session } = await authenticate.admin(request);
+  if (!isContentShop(session.shop)) {
+    return Response.json({ error: "replica_read_only" }, { status: 403 });
+  }
   const formData = await request.formData();
   const intent = formData.get("intent")?.toString();
 

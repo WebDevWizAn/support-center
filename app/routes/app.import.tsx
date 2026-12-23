@@ -4,9 +4,10 @@ import type {
   HeadersFunction,
   LoaderFunctionArgs,
 } from "react-router";
-import { useFetcher, useLoaderData } from "react-router";
+import { redirect, useFetcher, useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
+import { isContentShop } from "../utils/sites.shared";
 import { getSessionLocale } from "../i18n/index.server";
 import { createTranslator } from "../i18n/translator";
 import { useI18n } from "../i18n/use-i18n";
@@ -55,6 +56,9 @@ function zendeskErrorMessage(
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
+  if (!isContentShop(session.shop)) {
+    throw redirect("/app");
+  }
   const locale = getSessionLocale(session, request);
   const products = await listStoreProducts(admin);
 
@@ -71,6 +75,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
+  if (!isContentShop(session.shop)) {
+    throw redirect("/app");
+  }
   const locale = getSessionLocale(session, request);
   const t = createTranslator(locale);
   const formData = await request.formData();

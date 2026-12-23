@@ -13,6 +13,7 @@ export const en: MessageTree = {
     manuals: "User manual",
     firmware: "Maintenance",
     import: "Zendesk import",
+    sites: "Sites",
   },
   dashboard: {
     title: "Help Center",
@@ -351,5 +352,47 @@ export const en: MessageTree = {
       imageUploadFailed: "Images could not be uploaded to the store. Try again.",
       generic: "The Zendesk import could not be completed. Check the URL and try again.",
     },
+  },
+  sites: {
+    title: "Sites",
+    open: "Open site management",
+    dashboardBody:
+      "Content is maintained only on the US main store. Sub-sites install the app to render the storefront and read main-store content in the site language.",
+    overviewHeading: "Content consistency",
+    intro:
+      "All Help Center content is written only to US main-store metaobjects. French and German translations also live on the main store, and each sub-site reads the matching language.",
+    consistencyHeading: "Main store writes only",
+    consistencyBody:
+      "Sub-site admin cannot edit content. UK, EU, and AU read English. France reads French translations. Germany reads German translations.",
+    localeReady: "{{language}} is enabled on the main store",
+    localeMissing: "{{language}} is not enabled on the main store",
+    translationProgress: "{{language}} translation progress: {{translated}} / {{total}}",
+    tableHeading: "Site status",
+    columnSite: "Site",
+    columnRole: "Role",
+    columnLanguage: "Language",
+    columnInstall: "Install",
+    columnStorefront: "Storefront",
+    roleContent: "Main store, editable",
+    roleReplica: "Sub-site, render only",
+    installed: "Installed",
+    notInstalled: "Not installed",
+    storefrontWaiting: "Waiting for install",
+    storefrontReady: "Ready",
+    storefrontNeedsScopes: "Needs access",
+    storefrontMissing: "Page not ready",
+    openStorefront: "Open storefront",
+    actionsHeading: "Sub-site storefronts",
+    actionsBody:
+      "Create the Help Center template and page on installed sub-sites. Those pages read content from the US main store.",
+    setupReplicas: "Create storefront pages on installed sub-sites",
+    replicaHeading: "This site only renders",
+    replicaBody:
+      "{{site}} does not edit Help Center content. The storefront reads published US main-store content in {{language}}.",
+    replicaRenderOnly:
+      "Maintain content, translations, and product mapping in the US main-store app. This site only needs a working Help Center page.",
+    proxyScopeMissing:
+      "Grant the app proxy permission so sub-sites can read main-store Help Center content.",
+    proxyScopeGrant: "Grant app proxy access",
   },
 };

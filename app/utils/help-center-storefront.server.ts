@@ -23,6 +23,7 @@ export const APP_ACCESS_SCOPES = [
   "read_locales",
   "read_translations",
   "write_translations",
+  "write_app_proxy",
   ...STOREFRONT_SETUP_SCOPES,
 ] as const;
 
@@ -643,6 +644,74 @@ async function ensurePage(admin: AdminApiContext): Promise<PageNode> {
 function pageUrl(shopUrl: string, handle: string): string | null {
   if (!shopUrl || !handle) return null;
   return `${shopUrl}/pages/${handle}`;
+}
+
+export async function inspectHelpCenterStorefront(
+  admin: AdminApiContext,
+): Promise<HelpCenterStorefrontResult> {
+  try {
+    const granted = await loadGrantedScopes(admin);
+    const missingScopes = missingStorefrontScopes(granted);
+    if (missingScopes.length > 0) {
+      return {
+        status: "needs_scopes",
+        pageHandle: null,
+        pageUrl: null,
+        templateSuffix: HELP_CENTER_TEMPLATE_SUFFIX,
+        missingScopes,
+        error: null,
+      };
+    }
+
+    const [pages, shopUrl] = await Promise.all([
+      loadPages(admin),
+      loadShopUrl(admin),
+    ]);
+    const page =
+      pages.find(
+        (item) =>
+          item.handle === HELP_CENTER_PAGE_HANDLE &&
+          item.templateSuffix === HELP_CENTER_TEMPLATE_SUFFIX,
+      ) ??
+      pages.find((item) => item.templateSuffix === HELP_CENTER_TEMPLATE_SUFFIX) ??
+      pages.find((item) => item.handle === "support-app-download");
+
+    if (!page?.handle) {
+      return {
+        status: "error",
+        pageHandle: null,
+        pageUrl: null,
+        templateSuffix: HELP_CENTER_TEMPLATE_SUFFIX,
+        missingScopes: [],
+        error: "help_center_page_missing",
+      };
+    }
+
+    const readyUrl =
+      page.handle === "support-app-download" &&
+      page.templateSuffix !== HELP_CENTER_TEMPLATE_SUFFIX
+        ? `${pageUrl(shopUrl, page.handle)}?view=${HELP_CENTER_TEMPLATE_SUFFIX}`
+        : pageUrl(shopUrl, page.handle);
+
+    return {
+      status: "ready",
+      pageHandle: page.handle,
+      pageUrl: readyUrl,
+      templateSuffix: HELP_CENTER_TEMPLATE_SUFFIX,
+      missingScopes: [],
+      error: null,
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "storefront_inspect_failed";
+    return {
+      status: "error",
+      pageHandle: null,
+      pageUrl: null,
+      templateSuffix: HELP_CENTER_TEMPLATE_SUFFIX,
+      missingScopes: [],
+      error: message,
+    };
+  }
 }
 
 export async function ensureHelpCenterStorefront(

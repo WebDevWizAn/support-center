@@ -39,6 +39,7 @@
   @param {number} [padding_bottom]
   @param {boolean} [has_configured_products]
   @param {string} [products_json]
+  @param {boolean} [content_shop]
   @param {string} [shopify_attributes]
 {% enddoc %}
 {{ 'help-center.css' | asset_url | stylesheet_tag }}
@@ -128,6 +129,9 @@
 
   assign has_configured_products = has_configured_products | default: false
   assign products_json = products_json | default: '[]'
+  if content_shop == nil
+    assign content_shop = true
+  endif
 
   assign color_background = color_background | default: '#FFFFFF'
   assign color_text = color_text | default: '#171643'
@@ -199,6 +203,9 @@
   data-show-firmware="{{ show_firmware }}"
   data-configured-products-only="{% if has_configured_products %}true{% else %}false{% endif %}"
   data-home-url="{{ routes.root_url }}"
+  {% unless content_shop %}
+    data-help-center-source="/apps/help-center"
+  {% endunless %}
   {{ shopify_attributes }}
   style="
     --hc-bg: {{ color_background }};
@@ -415,10 +422,11 @@
     }
   </script>
 
-  <script type="application/json" data-help-center-products>{{ products_json }}</script>
+  <script type="application/json" data-help-center-products>{% if content_shop %}{{ products_json }}{% else %}[]{% endif %}</script>
 
   <script type="application/json" data-help-center-entries>
     [
+      {%- if content_shop -%}
       {%- assign first_item = true -%}
       {%- assign help_center_catalog_payload = shop.metaobjects['$app:help_center_catalog']['storefront'].payload.value -%}
       {%- assign help_center_entry_products = help_center_catalog_payload.entries -%}
@@ -563,6 +571,7 @@
         {%- endif -%}
       {%- endfor -%}
       {%- endpaginate -%}
+      {%- endif -%}
     ]
   </script>
 </div>

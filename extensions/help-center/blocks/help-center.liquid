@@ -4,16 +4,24 @@
     assign has_configured_products = true
   endif
 
-  assign catalog_payload = shop.metaobjects['$app:help_center_catalog']['storefront'].payload.value
+  assign content_shop = false
+  if shop.permanent_domain == '7a640e-3.myshopify.com' or shop.permanent_domain == 'goc-front-end-development.myshopify.com'
+    assign content_shop = true
+  endif
+
+  assign catalog_payload = blank
   assign catalog_snapshots = blank
-  if catalog_payload != blank
-    assign catalog_snapshots = catalog_payload.products
-  endif
-  if catalog_snapshots == blank
-    assign catalog_snapshots = app.metafields.help_center_products.value
-  endif
-  if catalog_snapshots == blank
-    assign catalog_snapshots = shop.metafields['$app']['help_center_products'].value
+  if content_shop
+    assign catalog_payload = shop.metaobjects['$app:help_center_catalog']['storefront'].payload.value
+    if catalog_payload != blank
+      assign catalog_snapshots = catalog_payload.products
+    endif
+    if catalog_snapshots == blank
+      assign catalog_snapshots = app.metafields.help_center_products.value
+    endif
+    if catalog_snapshots == blank
+      assign catalog_snapshots = shop.metafields['$app']['help_center_products'].value
+    endif
   endif
 -%}
 
@@ -77,7 +85,7 @@
       }
     {%- endif -%}
   {%- endfor -%}
-{%- else -%}
+{%- elsif content_shop -%}
   {%- for product in collections.all.products limit: 250 -%}
     {%- unless first_product -%},{%- endunless -%}
     {%- assign first_product = false -%}
@@ -138,6 +146,7 @@
   padding_bottom: block.settings.padding_bottom,
   has_configured_products: has_configured_products,
   products_json: help_center_products_json,
+  content_shop: content_shop,
   shopify_attributes: block.shopify_attributes
 %}
 

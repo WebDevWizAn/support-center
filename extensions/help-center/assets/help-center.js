@@ -1579,7 +1579,41 @@
     }
   }
 
+  function remoteContentUrl(root) {
+    const source = root.dataset.helpCenterSource;
+    if (!source) return "";
+    if (/^https?:\/\//i.test(source)) return source;
+
+    const home = String(root.dataset.homeUrl || "/").replace(/\/+$/, "");
+    const path = source.startsWith("/") ? source : `/${source}`;
+    return `${home}${path}`;
+  }
+
+  async function hydrateRemoteContent(root) {
+    const source = remoteContentUrl(root);
+    if (!source) return;
+
+    const response = await fetch(source, { credentials: "same-origin" });
+    if (!response.ok) {
+      throw new Error("help_center_source_failed");
+    }
+
+    const payload = await response.json();
+    const productsNode = root.querySelector("[data-help-center-products]");
+    const entriesNode = root.querySelector("[data-help-center-entries]");
+    if (productsNode) {
+      productsNode.textContent = JSON.stringify(payload.products || []);
+    }
+    if (entriesNode) {
+      entriesNode.textContent = JSON.stringify(payload.entries || []);
+    }
+  }
+
   document.querySelectorAll("[data-help-center-root]").forEach((root) => {
-    new HelpCenterApp(root);
+    hydrateRemoteContent(root)
+      .catch(() => undefined)
+      .then(() => {
+        new HelpCenterApp(root);
+      });
   });
 })();

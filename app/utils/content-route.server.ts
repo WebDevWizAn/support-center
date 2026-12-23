@@ -4,6 +4,8 @@ import type {
 } from "react-router";
 import { redirect } from "react-router";
 import { authenticate } from "../shopify.server";
+import { rejectReplicaWrite } from "./content-access.server";
+import { isContentShop } from "./sites.shared";
 import {
   getLocalizedContentType,
   TRANSLATABLE_FIELD_KEYS,
@@ -48,6 +50,9 @@ export async function contentLoader(
   contentKey: ContentTypeKey,
 ) {
   const { admin, session } = await authenticate.admin(request);
+  if (!isContentShop(session.shop)) {
+    throw redirect("/app");
+  }
   const locale = getSessionLocale(session, request);
   const config = getLocalizedContentType(contentKey, locale);
   const url = new URL(request.url);
@@ -196,6 +201,7 @@ export async function contentAction(
   contentKey: ContentTypeKey,
 ) {
   const { admin, session } = await authenticate.admin(request);
+  rejectReplicaWrite(session.shop);
   const locale = getSessionLocale(session, request);
   const config = getLocalizedContentType(contentKey, locale);
   const t = createTranslator(locale);

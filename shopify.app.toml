@@ -7,7 +7,7 @@ name = "lymow support center"
 
 [access_scopes]
 # Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
-scopes = "write_metaobjects,write_metaobject_definitions,read_metaobjects,read_products,write_files,read_locales,read_translations,write_translations,read_themes,write_themes,read_online_store_pages,write_online_store_pages"
+scopes = "write_metaobjects,write_metaobject_definitions,read_metaobjects,read_products,write_files,read_locales,read_translations,write_translations,read_themes,write_themes,read_online_store_pages,write_online_store_pages,write_app_proxy"
 
 [metaobjects.app.faq]
 name = "FAQs"
@@ -349,6 +349,11 @@ allowed_sources = [
   "https://i.ytimg.com",
   "https://youtu.be",
 ]
+
+[app_proxy]
+url = "/proxy/help-center"
+prefix = "apps"
+subpath = "help-center"
 
 [auth]
 redirect_urls = [ "https://lymow-support-center.ou-chaohui.workers.dev/api/auth" ]
