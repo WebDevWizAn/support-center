@@ -15,11 +15,25 @@
     firmware: "maintenance firmware update sop driver download",
   };
 
+  function stripHtmlComments(value) {
+    return String(value || "").replace(/<!--[\s\S]*?-->/g, "");
+  }
+
+  function parseEmbeddedJson(text, fallback) {
+    const cleaned = stripHtmlComments(text).trim();
+    if (!cleaned) return fallback;
+    try {
+      return JSON.parse(cleaned);
+    } catch {
+      return fallback;
+    }
+  }
+
   function parseModels(...values) {
     const models = new Set();
     for (const value of values) {
       if (!value) continue;
-      String(value)
+      stripHtmlComments(value)
         .replace(/<br\s*\/?>/gi, "\n")
         .replace(/<\/p>/gi, "\n")
         .replace(/<[^>]+>/g, "")
@@ -345,7 +359,7 @@
 
       const productsNode = root.querySelector("[data-help-center-products]");
       this.products = productsNode
-        ? JSON.parse(productsNode.textContent || "[]")
+        ? parseEmbeddedJson(productsNode.textContent, [])
         : [];
 
       this.productMap = {};
@@ -354,7 +368,7 @@
       }
 
       const dataNode = root.querySelector("[data-help-center-entries]");
-      this.items = dataNode ? JSON.parse(dataNode.textContent || "[]") : [];
+      this.items = dataNode ? parseEmbeddedJson(dataNode.textContent, []) : [];
 
       this.items.forEach((item, index) => {
         item.id = String(index);

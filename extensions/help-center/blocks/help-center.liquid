@@ -21,14 +21,14 @@
         {%- assign product_image_url = product.featured_image | image_url: width: 900 -%}
       {%- endif -%}
       {%- assign product_description = product.description | strip_html | truncate: 220 -%}
-      {% render 'help-center-product-card-json',
-        handle: product.handle,
-        title: product.title,
-        description: product_description,
-        image_url: product_image_url,
-        url: product.url,
-        configured: true
-      %}
+      {
+        "handle": {{ product.handle | json }},
+        "title": {{ product.title | json }},
+        "description": {{ product_description | json }},
+        "imageUrl": {{ product_image_url | json }},
+        "url": {{ product.url | json }},
+        "configured": true
+      }
     {%- endif -%}
   {%- endfor -%}
   {%- if catalog_snapshots != blank -%}
@@ -40,14 +40,13 @@
           {%- unless first_product -%},{%- endunless -%}
           {%- assign first_product = false -%}
           {%- assign emitted_handles = emitted_handles | append: snapshot_handle | append: ',' -%}
-          {% render 'help-center-product-card-json',
-            handle: snapshot_handle,
-            title: item.title,
-            description: item.description,
-            image_url: item.imageUrl,
-            url: item.url,
-            configured: false
-          %}
+          {
+            "handle": {{ snapshot_handle | json }},
+            "title": {{ item.title | json }},
+            "description": {{ item.description | default: '' | json }},
+            "imageUrl": {{ item.imageUrl | default: '' | json }},
+            "url": {{ item.url | default: '' | json }}
+          }
         {%- endunless -%}
       {%- endif -%}
     {%- endfor -%}
@@ -58,14 +57,13 @@
     {%- if snapshot_handle != blank -%}
       {%- unless first_product -%},{%- endunless -%}
       {%- assign first_product = false -%}
-      {% render 'help-center-product-card-json',
-        handle: snapshot_handle,
-        title: item.title,
-        description: item.description,
-        image_url: item.imageUrl,
-        url: item.url,
-        configured: false
-      %}
+      {
+        "handle": {{ snapshot_handle | json }},
+        "title": {{ item.title | json }},
+        "description": {{ item.description | default: '' | json }},
+        "imageUrl": {{ item.imageUrl | default: '' | json }},
+        "url": {{ item.url | default: '' | json }}
+      }
     {%- endif -%}
   {%- endfor -%}
 {%- else -%}
@@ -77,14 +75,13 @@
       {%- assign product_image_url = product.featured_image | image_url: width: 900 -%}
     {%- endif -%}
     {%- assign product_description = product.description | strip_html | truncate: 220 -%}
-    {% render 'help-center-product-card-json',
-      handle: product.handle,
-      title: product.title,
-      description: product_description,
-      image_url: product_image_url,
-      url: product.url,
-      configured: false
-    %}
+    {
+      "handle": {{ product.handle | json }},
+      "title": {{ product.title | json }},
+      "description": {{ product_description | json }},
+      "imageUrl": {{ product_image_url | json }},
+      "url": {{ product.url | json }}
+    }
   {%- endfor -%}
 {%- endif -%}
 ]
