@@ -31,7 +31,7 @@
       "show_contact": { "label": "Kontakt anzeigen" },
       "contact_cards": {
         "label": "Kontaktkarten",
-        "info": "Eine Karte pro Zeile, Format: Titel | Text | Link. javascript:zE('messenger', 'open') öffnet den Online-Chat"
+        "info": "Eine Karte pro Zeile, Format: Titel | Text | Link | Hinweis. javascript:zE('messenger', 'open') öffnet den Online-Chat"
       },
       "colors_header": { "content": "Farben" },
       "color_background": { "label": "Hintergrundfarbe" },

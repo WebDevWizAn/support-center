@@ -3,11 +3,13 @@
   @param {string} title
   @param {string} [text]
   @param {string} [url]
+  @param {string} [note]
 {% enddoc %}
 {% liquid
   assign title = title | default: '' | strip
   assign text = text | default: '' | strip
   assign url = url | default: '' | strip
+  assign note = note | default: '' | strip
   assign title_key = title | downcase
   assign url_key = url | downcase
   assign is_chat_action = false
@@ -48,10 +50,16 @@
       data-help-contact-action="{{ chat_action | escape }}"
     >
       {% if icon_name != blank %}
-        <span class="help-center__contact-card-icon">{% render 'help-center-icon', name: icon_name, class: 'help-center__icon--contact' %}</span>
+        <span class="help-center__contact-card-icon">{% render 'help-center-icon', name: icon_name, class: 'help-center__icon--contact help-center__icon--stroke' %}</span>
       {% endif %}
       <h3>{{ title }}</h3>
-      {% if text != blank %}<p>{{ text }}</p>{% endif %}
+      {% if text != blank %}
+        <p>
+          <span>{{ text }}</span>
+          {% render 'help-center-icon', name: 'arrow', class: 'help-center__icon--stroke' %}
+        </p>
+      {% endif %}
+      {% if note != blank %}<small>{{ note }}</small>{% endif %}
     </button>
   {% elsif url != blank %}
     <a
@@ -61,10 +69,16 @@
       {% if url contains 'http' %}target="_blank" rel="noopener"{% endif %}
     >
       {% if icon_name != blank %}
-        <span class="help-center__contact-card-icon">{% render 'help-center-icon', name: icon_name, class: 'help-center__icon--contact' %}</span>
+        <span class="help-center__contact-card-icon">{% render 'help-center-icon', name: icon_name, class: 'help-center__icon--contact help-center__icon--stroke' %}</span>
       {% endif %}
       <h3>{{ title }}</h3>
-      {% if text != blank %}<p>{{ text }}</p>{% endif %}
+      {% if text != blank %}
+        <p>
+          <span>{{ text }}</span>
+          {% render 'help-center-icon', name: 'arrow', class: 'help-center__icon--stroke' %}
+        </p>
+      {% endif %}
+      {% if note != blank %}<small>{{ note }}</small>{% endif %}
     </a>
   {% else %}
     <div
@@ -72,10 +86,16 @@
       data-help-block="contact-card"
     >
       {% if icon_name != blank %}
-        <span class="help-center__contact-card-icon">{% render 'help-center-icon', name: icon_name, class: 'help-center__icon--contact' %}</span>
+        <span class="help-center__contact-card-icon">{% render 'help-center-icon', name: icon_name, class: 'help-center__icon--contact help-center__icon--stroke' %}</span>
       {% endif %}
       <h3>{{ title }}</h3>
-      {% if text != blank %}<p>{{ text }}</p>{% endif %}
+      {% if text != blank %}
+        <p>
+          <span>{{ text }}</span>
+          {% render 'help-center-icon', name: 'arrow', class: 'help-center__icon--stroke' %}
+        </p>
+      {% endif %}
+      {% if note != blank %}<small>{{ note }}</small>{% endif %}
     </div>
   {% endif %}
 {% endif %}

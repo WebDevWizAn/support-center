@@ -41,6 +41,11 @@
   assign popular_lines = popular_items | default: '' | newline_to_br | split: '<br />'
 %}
 <section class="help-center__hero">
+  <nav
+    class="help-center__breadcrumb"
+    data-help-breadcrumb
+    aria-label="{{ 'help_center.breadcrumb_label' | t }}"
+  ></nav>
   {% if heading != blank %}
     <h1 class="help-center__heading">{{ heading }}</h1>
   {% endif %}
@@ -49,7 +54,7 @@
   {% endif %}
   <form class="help-center__search-form" data-help-search-form>
     <div class="help-center__search-field">
-      {% render 'help-center-icon', name: 'search' %}
+      {% render 'help-center-icon', name: 'search', class: 'help-center__icon--stroke' %}
       <input
         class="help-center__search help-center__search--hero"
         type="search"
@@ -64,7 +69,6 @@
       type="submit"
       data-help-search-submit
     >
-      {% render 'help-center-icon', name: 'search' %}
       <span>{{ search_button_text }}</span>
     </button>
   </form>

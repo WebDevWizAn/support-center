@@ -27,11 +27,13 @@
           {% assign contact_title = contact_parts[0] | strip %}
           {% assign contact_text = contact_parts[1] | strip %}
           {% assign contact_url = contact_parts[2] | strip %}
+          {% assign contact_note = contact_parts[3] | strip %}
           {% if contact_title != blank %}
             {% render 'help-center-contact-card',
               title: contact_title,
               text: contact_text,
-              url: contact_url
+              url: contact_url,
+              note: contact_note
             %}
           {% endif %}
         {% endif %}

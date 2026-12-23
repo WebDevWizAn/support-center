@@ -289,22 +289,28 @@
 
       this.homeView = root.querySelector("[data-help-view-home]");
       this.detailView = root.querySelector("[data-help-view-detail]");
-      this.breadcrumb = root.querySelector("[data-help-breadcrumb]");
+      this.breadcrumbs = root.querySelectorAll("[data-help-breadcrumb]");
       this.productPanel = root.querySelector("[data-help-product-panel]");
       this.searchPanel = root.querySelector("[data-help-search-panel]");
       this.heroSearch = root.querySelector("[data-help-search-hero]");
       this.detailSearch = root.querySelector("[data-help-search-detail]");
-      this.productTabs = root.querySelector("[data-help-product-tabs]");
-      this.productFeature = root.querySelector("[data-help-product-feature]");
+      this.productGrid = root.querySelector("[data-help-product-grid]");
       this.productsEmpty = root.querySelector("[data-help-products-empty]");
       this.productHero = root.querySelector("[data-help-product-hero]");
+      this.productHeroCopy = root.querySelector("[data-help-product-hero-copy]");
+      this.productHeroMedia = root.querySelector("[data-help-product-hero-media]");
       this.categoryNav = root.querySelector("[data-help-category-nav]");
       this.searchCategoryNav = root.querySelector("[data-help-search-category-nav]");
       this.results = root.querySelector("[data-help-results]");
       this.searchResults = root.querySelector("[data-help-search-results]");
       this.searchProducts = root.querySelector("[data-help-search-products]");
+      this.searchProductFilter = root.querySelector("[data-help-search-product-filter]");
+      this.searchTypeFilter = root.querySelector("[data-help-search-type-filter]");
       this.summary = root.querySelector("[data-help-summary]");
       this.detailTitle = root.querySelector("[data-help-detail-title]");
+      this.searchProduct = "all";
+      this.searchType = "all";
+      this.homeUrl = root.dataset.homeUrl || "/";
       this.videoModal = root.querySelector("[data-help-video-modal]");
       this.videoEmbed = root.querySelector("[data-help-video-embed]");
       this.videoModalParent = this.videoModal ? this.videoModal.parentNode : null;
@@ -533,12 +539,34 @@
       window.history.replaceState({}, "", url);
     }
 
+    productCardMarkup(product) {
+      const imageMarkup = product.imageUrl
+        ? `<img src="${escapeHtml(product.imageUrl)}" alt="" loading="lazy">`
+        : `<div class="help-center__product-placeholder">${PLACEHOLDER_ICON}</div>`;
+      const viewSupport = this.i18n.viewSupport || "View support";
+
+      return `
+        <button type="button" class="help-center__product-card" data-product="${escapeHtml(product.handle)}">
+          <span class="help-center__product-card-media">${imageMarkup}</span>
+          <span class="help-center__product-card-title">${escapeHtml(product.title)}</span>
+          <span class="help-center__product-card-link">${escapeHtml(viewSupport)} ${helpIcon("arrow", "help-center__icon--stroke")}</span>
+        </button>
+      `;
+    }
+
+    bindProductCards(container) {
+      container?.querySelectorAll("[data-product]").forEach((button) => {
+        button.addEventListener("click", () => {
+          this.openProduct(button.dataset.product || "");
+        });
+      });
+    }
+
     renderProductSupport() {
       const products = this.supportProducts;
 
       if (products.length === 0) {
-        if (this.productTabs) this.productTabs.innerHTML = "";
-        if (this.productFeature) this.productFeature.innerHTML = "";
+        if (this.productGrid) this.productGrid.innerHTML = "";
         if (this.productsEmpty) {
           this.productsEmpty.hidden = false;
           const emptyLabel = this.productsEmpty.querySelector("span");
@@ -549,50 +577,12 @@
       }
 
       if (this.productsEmpty) this.productsEmpty.hidden = true;
-      if (!products.some((product) => product.handle === this.featuredProduct)) {
-        this.featuredProduct = products[0].handle;
-      }
+      if (!this.productGrid) return;
 
-      if (this.productTabs) {
-        this.productTabs.innerHTML = products
-          .map(
-            (product) => `
-              <button
-                type="button"
-                class="help-center__product-tab${product.handle === this.featuredProduct ? " is-active" : ""}"
-                data-product-tab="${escapeHtml(product.handle)}"
-                role="tab"
-                aria-selected="${product.handle === this.featuredProduct ? "true" : "false"}"
-              >${escapeHtml(product.title)}</button>
-            `,
-          )
-          .join("");
-
-        this.productTabs.querySelectorAll("[data-product-tab]").forEach((button) => {
-          button.addEventListener("click", () => {
-            this.featuredProduct = button.dataset.productTab || "";
-            this.renderProductSupport();
-          });
-        });
-      }
-
-      const featured = this.productMap[this.featuredProduct];
-      if (this.productFeature && featured) {
-        const imageMarkup = featured.imageUrl
-          ? `<img src="${escapeHtml(featured.imageUrl)}" alt="${escapeHtml(featured.title)}" loading="lazy">`
-          : `<div class="help-center__product-placeholder">${PLACEHOLDER_ICON}</div>`;
-
-        this.productFeature.innerHTML = `
-          <button type="button" class="help-center__product-card" data-product="${escapeHtml(featured.handle)}">
-            <span class="help-center__product-card-media">${imageMarkup}</span>
-            <span class="help-center__product-card-title">${escapeHtml(featured.title)}</span>
-          </button>
-        `;
-
-        this.productFeature.querySelector("[data-product]")?.addEventListener("click", () => {
-          this.openProduct(featured.handle);
-        });
-      }
+      this.productGrid.innerHTML = products
+        .map((product) => this.productCardMarkup(product))
+        .join("");
+      this.bindProductCards(this.productGrid);
     }
 
     openProduct(handle) {
@@ -623,6 +613,8 @@
       this.selectedProduct = "";
       this.detailQuery = trimmed;
       this.collapsedGroups = new Set();
+      this.searchProduct = "all";
+      this.searchType = "all";
       this.activeTab = this.getDefaultSearchTab(trimmed);
 
       if (this.heroSearch) this.heroSearch.value = trimmed;
@@ -674,62 +666,55 @@
     }
 
     renderBreadcrumb() {
-      if (!this.breadcrumb) return;
+      if (!this.breadcrumbs?.length) return;
 
-      const supportLabel = this.i18n.breadcrumbSupport || "Support";
-      const productSupportLabel =
-        this.productSupportHeading ||
-        this.i18n.breadcrumbProductSupport ||
-        "Product support";
+      const homeLabel = this.i18n.breadcrumbHome || "Home";
+      const helpCenterLabel = this.i18n.breadcrumbHelpCenter || "Help Center";
       const crumbs = [];
 
       if (this.view === "home") {
-        crumbs.push({ label: supportLabel, current: true });
+        crumbs.push({ label: homeLabel, href: this.homeUrl });
+        crumbs.push({ label: helpCenterLabel, current: true });
       } else if (this.view === "product") {
         const product = this.productMap[this.selectedProduct];
-        const tab = this.tabDefinitions.find((entry) => entry.id === this.activeTab);
-        crumbs.push({ label: supportLabel, action: "home" });
-        crumbs.push({ label: productSupportLabel, action: "products" });
+        crumbs.push({ label: helpCenterLabel, action: "home" });
         crumbs.push({
           label: product?.title || this.selectedProduct,
-          action: "product",
-        });
-        crumbs.push({
-          label: tab?.label || this.activeTab,
           current: true,
         });
       } else {
-        const tab = this.tabDefinitions.find((entry) => entry.id === this.activeTab);
-        crumbs.push({ label: supportLabel, action: "home" });
+        crumbs.push({ label: helpCenterLabel, action: "home" });
         crumbs.push({
-          label: interpolate(
-            this.i18n.searchResultsFor || 'Search results for "{{ query }}"',
-            { query: this.searchQuery },
-          ),
-          action: "search",
-        });
-        crumbs.push({
-          label: tab?.label || this.activeTab,
+          label: this.i18n.breadcrumbSearchResults || "Search results",
           current: true,
         });
       }
 
-      this.breadcrumb.innerHTML = `
+      const markup = `
         <ol class="help-center__breadcrumb-list">
           ${crumbs
             .map((crumb, index) => {
               const separator =
                 index === 0
                   ? ""
-                  : `<span class="help-center__breadcrumb-sep" aria-hidden="true">/</span>`;
-              const content = crumb.current
-                ? `<span class="help-center__breadcrumb-current" aria-current="page">${escapeHtml(crumb.label)}</span>`
-                : `<button type="button" class="help-center__breadcrumb-link" data-help-crumb="${escapeHtml(crumb.action)}">${escapeHtml(crumb.label)}</button>`;
+                  : `<span class="help-center__breadcrumb-sep" aria-hidden="true"></span>`;
+              let content = "";
+              if (crumb.current) {
+                content = `<span class="help-center__breadcrumb-current" aria-current="page">${escapeHtml(crumb.label)}</span>`;
+              } else if (crumb.href) {
+                content = `<a class="help-center__breadcrumb-home" href="${escapeHtml(crumb.href)}">${escapeHtml(crumb.label)}</a>`;
+              } else {
+                content = `<button type="button" class="help-center__breadcrumb-link" data-help-crumb="${escapeHtml(crumb.action)}">${escapeHtml(crumb.label)}</button>`;
+              }
               return `<li class="help-center__breadcrumb-item">${separator}${content}</li>`;
             })
             .join("")}
         </ol>
       `;
+
+      this.breadcrumbs.forEach((node) => {
+        node.innerHTML = markup;
+      });
     }
 
     goToProductSupport() {
@@ -748,40 +733,65 @@
       `;
     }
 
+    productSectionDefinitions() {
+      const sections = [];
+      const videoTab = this.tabDefinitions.find((tab) => tab.id === "video");
+      const manualTab = this.tabDefinitions.find((tab) => tab.id === "manual");
+
+      if (videoTab || manualTab) {
+        sections.push({
+          id: videoTab?.id || "video",
+          types: [
+            ...(videoTab ? videoTab.types : []),
+            ...(manualTab ? manualTab.types : []),
+          ],
+          label: videoTab?.label || manualTab?.label || "Getting Started",
+        });
+      }
+
+      this.tabDefinitions.forEach((tab) => {
+        if (tab.id === "video" || tab.id === "manual") return;
+        sections.push(tab);
+      });
+
+      return sections;
+    }
+
+    getProductSectionItems(handle, section) {
+      return this.items.filter(
+        (item) =>
+          section.types.includes(item.type) &&
+          item.productModels.some(
+            (model) => normalize(model) === normalize(handle),
+          ),
+      );
+    }
+
     renderProductHero() {
-      if (!this.productHero) return;
+      if (!this.productHeroCopy || !this.productHeroMedia) return;
       const product = this.productMap[this.selectedProduct];
       if (!product) {
-        this.productHero.innerHTML = "";
+        this.productHeroCopy.innerHTML = "";
+        this.productHeroMedia.innerHTML = "";
         return;
       }
 
-      const videos = this.getProductItems(this.selectedProduct, "video");
-      const featuredVideo = videos[0];
-      let mediaMarkup = "";
-
-      if (featuredVideo?.videoUrl) {
-        mediaMarkup = videoCoverMarkup(featuredVideo.videoUrl, featuredVideo.title, {
-          poster: getVideoThumbnail(featuredVideo),
-        });
-      } else if (product.imageUrl) {
-        mediaMarkup = `<img class="help-center__product-hero-image" src="${escapeHtml(product.imageUrl)}" alt="${escapeHtml(product.title)}">`;
-      } else {
-        mediaMarkup = `<div class="help-center__product-placeholder">${PLACEHOLDER_ICON}</div>`;
-      }
-
-      this.productHero.innerHTML = `
+      this.productHeroCopy.innerHTML = `
         <h1 class="help-center__product-hero-title">${escapeHtml(product.title)}</h1>
         ${product.description ? `<p class="help-center__product-hero-desc">${escapeHtml(product.description)}</p>` : ""}
-        <div class="help-center__product-hero-media">${mediaMarkup}</div>
       `;
-      this.bindVideoCards(this.productHero);
+
+      this.productHeroMedia.innerHTML = product.imageUrl
+        ? `<img class="help-center__product-hero-image" src="${escapeHtml(product.imageUrl)}" alt="">`
+        : `<div class="help-center__product-placeholder">${PLACEHOLDER_ICON}</div>`;
     }
 
     renderCategoryNav() {
       if (!this.categoryNav) return;
 
-      const tabs = this.tabDefinitions;
+      const tabs = this.productSectionDefinitions().filter(
+        (tab) => this.getProductSectionItems(this.selectedProduct, tab).length > 0,
+      );
       if (tabs.length === 0) {
         this.categoryNav.innerHTML = "";
         return;
@@ -792,17 +802,15 @@
       }
 
       this.categoryNav.innerHTML = tabs
-        .map((tab) => {
-          const count = this.getProductItems(this.selectedProduct, tab.id).length;
-          return `
+        .map(
+          (tab) => `
           <button
             type="button"
             class="help-center__tab${tab.id === this.activeTab ? " is-active" : ""}"
             data-category-tab="${escapeHtml(tab.id)}"
-            aria-label="${escapeHtml(`${tab.label} (${count})`)}"
-          >${helpIcon(TAB_ICONS[tab.id] || "faq")}<span>${escapeHtml(tab.label)}</span><span class="help-center__tab-count">${count}</span></button>
-        `;
-        })
+          ><span>${escapeHtml(tab.label)}</span></button>
+        `,
+        )
         .join("");
 
       this.bindCategoryTabs(this.categoryNav);
@@ -842,8 +850,20 @@
       nav?.querySelectorAll("[data-category-tab]").forEach((button) => {
         button.addEventListener("click", () => {
           this.activeTab = button.dataset.categoryTab || "video";
-          this.collapsedGroups = new Set();
           this.updateUrl();
+          if (this.view === "product") {
+            this.categoryNav?.querySelectorAll("[data-category-tab]").forEach((tabButton) => {
+              tabButton.classList.toggle(
+                "is-active",
+                tabButton.dataset.categoryTab === this.activeTab,
+              );
+            });
+            this.root
+              .querySelector(`#help-topic-${this.activeTab}`)
+              ?.scrollIntoView({ behavior: "smooth", block: "start" });
+            return;
+          }
+          this.collapsedGroups = new Set();
           this.render();
         });
       });
@@ -879,76 +899,77 @@
       this.renderProductHero();
       this.renderCategoryNav();
 
-      const allTabItems = this.getProductItems(this.selectedProduct, this.activeTab);
-      const tabItems = this.filterByQuery(allTabItems, this.detailQuery);
+      const sections = this.productSectionDefinitions()
+        .map((section) => ({
+          section,
+          items: this.filterByQuery(
+            this.getProductSectionItems(this.selectedProduct, section),
+            this.detailQuery,
+          ),
+        }))
+        .filter((entry) => entry.items.length > 0);
 
-      if (allTabItems.length === 0) {
+      if (sections.length === 0) {
         this.results.innerHTML = this.renderEmptyState(
-          this.i18n.noContentYet || "No content yet.",
+          this.detailQuery
+            ? this.emptyText
+            : this.i18n.noContentYet || "No content yet.",
         );
         return;
       }
 
-      if (tabItems.length === 0) {
-        this.results.innerHTML = this.renderEmptyState(this.emptyText);
-        return;
-      }
+      this.results.innerHTML = sections
+        .map(
+          ({ section, items }) => `
+            <section class="help-center__topic" id="help-topic-${escapeHtml(section.id)}">
+              <h2 class="help-center__topic-title">${escapeHtml(section.label)}</h2>
+              ${this.renderTopicGroups(items)}
+            </section>
+          `,
+        )
+        .join("");
+      this.bindItemRows(this.results);
+    }
 
-      this.renderGroupedResults(this.results, tabItems);
+    renderTopicGroups(items) {
+      return this.groupItems(items)
+        .map((group) => {
+          const countLabel =
+            group.items.length === 1
+              ? interpolate(this.i18n.itemCount || "{{ count }} item", {
+                  count: group.items.length,
+                })
+              : interpolate(this.i18n.itemsCount || "{{ count }} items", {
+                  count: group.items.length,
+                });
+          return `
+            <section class="help-center__group">
+              <h3 class="help-center__group-title">
+                <span>${escapeHtml(group.title)}</span>
+                <span class="help-center__group-count">${escapeHtml(countLabel)}</span>
+              </h3>
+              <div class="help-center__item-grid">
+                ${group.items.map((item) => this.renderItemRow(item)).join("")}
+              </div>
+            </section>
+          `;
+        })
+        .join("");
     }
 
     renderGroupedResults(container, items) {
       if (!container) return;
-
-      const groups = this.groupItems(items);
-      container.innerHTML = groups
-        .map((group, index) => this.renderAccordionGroup(group, index))
-        .join("");
-      this.bindAccordion(container);
+      container.innerHTML = this.renderTopicGroups(items);
       this.bindItemRows(container);
-      this.bindVideoCards(container);
-      this.bindFaqItems(container);
     }
 
-    renderAccordionGroup(group, index) {
-      const groupId = `${this.activeTab}-${index}-${group.title}`;
-      const collapsed = this.collapsedGroups.has(groupId);
-      const collapseLabel = collapsed
-        ? this.i18n.expand || "Expand"
-        : this.i18n.collapse || "Collapse";
-
-      return `
-        <section class="help-center__accordion${collapsed ? " is-collapsed" : ""}" data-accordion="${escapeHtml(groupId)}">
-          <button type="button" class="help-center__accordion-toggle" data-accordion-toggle aria-expanded="${collapsed ? "false" : "true"}">
-            <span>${escapeHtml(group.title)}</span>
-            <span class="help-center__accordion-chevron" aria-hidden="true"></span>
-          </button>
-          <div class="help-center__accordion-body"${collapsed ? " inert" : ""}>
-            <div class="help-center__accordion-body-inner">
-              ${this.renderGroupItems(group.items)}
-              <button type="button" class="help-center__collapse-btn" data-accordion-toggle>
-                ${escapeHtml(collapseLabel)}
-              </button>
-            </div>
-          </div>
-        </section>
-      `;
-    }
-
-    renderGroupItems(items) {
-      if (this.activeTab === "video") {
-        return `<div class="help-center__video-grid">${items.map((item) => this.renderVideoCard(item)).join("")}</div>`;
-      }
-
-      if (this.activeTab === "faq") {
-        return `<div class="help-center__faq-list">${items.map((item) => this.renderFaqItem(item)).join("")}</div>`;
-      }
-
-      return `
-        <div class="help-center__item-grid">
-          ${items.map((item) => this.renderItemRow(item)).join("")}
-        </div>
-      `;
+    itemTypeIcon(type) {
+      if (type === "video") return "video";
+      if (type === "manual") return "manual";
+      if (type === "faq") return "faq";
+      if (type === "firmware") return "maintenance";
+      if (type === "troubleshooting") return "troubleshooting";
+      return "tutorial";
     }
 
     renderVideoCard(item) {
@@ -986,8 +1007,9 @@
     renderItemRow(item) {
       return `
         <button type="button" class="help-center__item-row" data-item-id="${escapeHtml(item.id)}">
+          ${helpIcon(this.itemTypeIcon(item.type), "help-center__icon--type help-center__icon--stroke")}
           <span class="help-center__item-title">${escapeHtml(item.title)}</span>
-          <span class="help-center__item-arrow" aria-hidden="true">${helpIcon("arrow")}</span>
+          <span class="help-center__item-arrow" aria-hidden="true">${helpIcon("arrow", "help-center__icon--stroke")}</span>
         </button>
       `;
     }
@@ -1068,61 +1090,210 @@
       this.openContentModal(item);
     }
 
+    searchTypeOptions() {
+      return [
+        { id: "all", label: this.i18n.searchAllContent || "All content", types: null },
+        { id: "article", label: this.i18n.searchArticles || "Articles", types: ["tutorial", "troubleshooting"] },
+        { id: "video", label: this.i18n.searchVideos || "Videos", types: ["video"] },
+        { id: "manual", label: this.i18n.searchManuals || "Manuals", types: ["manual", "firmware"] },
+        { id: "faq", label: this.i18n.tabFaq || "FAQs", types: ["faq"] },
+      ].filter((option) => {
+        if (!option.types) return true;
+        return option.types.some((type) => {
+          if (type === "tutorial") return this.showFlags.tutorial;
+          if (type === "troubleshooting") return this.showFlags.troubleshooting;
+          if (type === "video") return this.showFlags.video;
+          if (type === "manual") return this.showFlags.manual;
+          if (type === "firmware") return this.showFlags.firmware;
+          if (type === "faq") return this.showFlags.faq;
+          return true;
+        });
+      });
+    }
+
+    itemMatchesSearchFilters(item) {
+      if (this.searchProduct !== "all") {
+        const matchesProduct = item.productModels.some(
+          (model) => normalize(model) === normalize(this.searchProduct),
+        );
+        if (!matchesProduct) return false;
+      }
+
+      const typeOption = this.searchTypeOptions().find((option) => option.id === this.searchType);
+      if (typeOption?.types && !typeOption.types.includes(item.type)) return false;
+      return true;
+    }
+
+    searchActionLabel(item) {
+      if (item.type === "video") return this.i18n.watchVideo || "Watch video";
+      if (item.type === "faq") return this.i18n.viewAnswer || "View answer";
+      if (item.type === "manual") return this.i18n.downloadManual || "Download manual";
+      return this.i18n.readArticle || "Read article";
+    }
+
+    searchSnippet(item) {
+      const source = item.description || item.bodyHtml || "";
+      const text = String(source)
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (!text || item.type === "video") return "";
+      return text.length > 160 ? `${text.slice(0, 157)}…` : text;
+    }
+
+    highlightQuery(text, query) {
+      const safe = escapeHtml(text);
+      const needle = String(query || "").trim();
+      if (!needle) return safe;
+      const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return safe.replace(new RegExp(escaped, "ig"), (match) => `<mark>${match}</mark>`);
+    }
+
+    renderSearchFilters(items) {
+      const productCounts = this.supportProducts.map((product) => ({
+        id: product.handle,
+        label: product.title,
+        count: items.filter((item) =>
+          item.productModels.some((model) => normalize(model) === normalize(product.handle)),
+        ).length,
+      }));
+
+      if (this.searchProductFilter) {
+        this.searchProductFilter.innerHTML = `
+          <legend>${escapeHtml(this.i18n.searchProducts || "Product")}</legend>
+          <select class="help-center__search-select" data-help-search-product-select aria-label="${escapeHtml(this.i18n.searchProducts || "Product")}">
+            <option value="all"${this.searchProduct === "all" ? " selected" : ""}>${escapeHtml(this.i18n.searchAllProducts || "All products")} (${items.length})</option>
+            ${productCounts
+              .map(
+                (product) =>
+                  `<option value="${escapeHtml(product.id)}"${this.searchProduct === product.id ? " selected" : ""}>${escapeHtml(product.label)} (${product.count})</option>`,
+              )
+              .join("")}
+          </select>
+          <div class="help-center__search-options">
+            <label>
+              <input type="radio" name="help-search-product" value="all"${this.searchProduct === "all" ? " checked" : ""}>
+              <span>${escapeHtml(this.i18n.searchAllProducts || "All products")}</span>
+              <small>${items.length}</small>
+            </label>
+            ${productCounts
+              .map(
+                (product) => `
+                  <label>
+                    <input type="radio" name="help-search-product" value="${escapeHtml(product.id)}"${this.searchProduct === product.id ? " checked" : ""}>
+                    <span>${escapeHtml(product.label)}</span>
+                    <small>${product.count}</small>
+                  </label>
+                `,
+              )
+              .join("")}
+          </div>
+        `;
+        this.searchProductFilter.querySelectorAll("input").forEach((input) => {
+          input.addEventListener("change", () => {
+            this.searchProduct = input.value || "all";
+            this.renderSearchContent();
+          });
+        });
+        this.searchProductFilter.querySelector("select")?.addEventListener("change", (event) => {
+          this.searchProduct = event.target.value || "all";
+          this.renderSearchContent();
+        });
+      }
+
+      if (this.searchTypeFilter) {
+        this.searchTypeFilter.innerHTML = `
+          <legend>${escapeHtml(this.i18n.searchContentType || "Content type")}</legend>
+          <select class="help-center__search-select" data-help-search-type-select aria-label="${escapeHtml(this.i18n.searchContentType || "Content type")}">
+            ${this.searchTypeOptions()
+              .map((option) => {
+                const count = option.types
+                  ? items.filter((item) => option.types.includes(item.type)).length
+                  : items.length;
+                return `<option value="${escapeHtml(option.id)}"${this.searchType === option.id ? " selected" : ""}>${escapeHtml(option.label)} (${count})</option>`;
+              })
+              .join("")}
+          </select>
+          <div class="help-center__search-options">
+            ${this.searchTypeOptions()
+              .map((option) => {
+                const count = option.types
+                  ? items.filter((item) => option.types.includes(item.type)).length
+                  : items.length;
+                return `
+                  <label>
+                    <input type="radio" name="help-search-type" value="${escapeHtml(option.id)}"${this.searchType === option.id ? " checked" : ""}>
+                    <span>${escapeHtml(option.label)}</span>
+                    <small>${count}</small>
+                  </label>
+                `;
+              })
+              .join("")}
+          </div>
+        `;
+        this.searchTypeFilter.querySelectorAll("input").forEach((input) => {
+          input.addEventListener("change", () => {
+            this.searchType = input.value || "all";
+            this.renderSearchContent();
+          });
+        });
+        this.searchTypeFilter.querySelector("select")?.addEventListener("change", (event) => {
+          this.searchType = event.target.value || "all";
+          this.renderSearchContent();
+        });
+      }
+    }
+
+    renderSearchResult(item) {
+      const productHandle = item.productModels[0] || "";
+      const productLabel = productHandle ? this.productLabel(productHandle) : "";
+      const tab = this.tabDefinitions.find((entry) => entry.types.includes(item.type));
+      const path = [productLabel, tab?.label, item.categories?.[0]].filter(Boolean).join(" › ");
+      const snippet = this.searchSnippet(item);
+
+      return `
+        <button type="button" class="help-center__search-item" data-item-id="${escapeHtml(item.id)}">
+          <span class="help-center__search-icon" aria-hidden="true">${helpIcon(this.itemTypeIcon(item.type), "help-center__icon--stroke")}</span>
+          <span class="help-center__search-copy">
+            <span class="help-center__search-path">${escapeHtml(path)}</span>
+            <span class="help-center__search-title">${this.highlightQuery(item.title, this.searchQuery)}</span>
+            ${snippet ? `<span class="help-center__search-snippet">${this.highlightQuery(snippet, this.searchQuery)}</span>` : ""}
+          </span>
+          <span class="help-center__search-open">
+            <span>${escapeHtml(this.searchActionLabel(item))}</span>
+            ${helpIcon("arrow", "help-center__icon--stroke")}
+          </span>
+        </button>
+      `;
+    }
+
     renderSearchContent() {
       if (!this.searchResults) return;
 
-      const filtered = this.filterByQuery(this.items, this.searchQuery);
-      const tabItems = this.getSearchItems(this.searchQuery, this.activeTab);
-      const query = normalize(this.searchQuery);
-      const matchingProducts = this.supportProducts.filter((product) =>
-        normalize(`${product.title} ${product.handle} ${product.description || ""}`).includes(query),
-      );
+      const queried = this.filterByQuery(this.items, this.searchQuery);
+      this.renderSearchFilters(queried);
+      const filtered = queried.filter((item) => this.itemMatchesSearchFilters(item));
 
-      this.renderSearchCategoryNav();
-
-      if (this.summary) {
-        this.summary.textContent = interpolate(
-          this.i18n.resultsCount || "{{ count }} result(s)",
-          { count: filtered.length + matchingProducts.length },
-        );
+      if (this.detailTitle) {
+        const countTemplate =
+          filtered.length === 1
+            ? this.i18n.searchResultCount || '{{ count }} result for “{{ query }}”'
+            : this.i18n.searchResultsCount || '{{ count }} results for “{{ query }}”';
+        this.detailTitle.textContent = interpolate(countTemplate, {
+          count: filtered.length,
+          query: this.searchQuery,
+        });
       }
 
-      if (this.searchProducts) {
-        if (matchingProducts.length === 0) {
-          this.searchProducts.innerHTML = "";
-        } else {
-          this.searchProducts.innerHTML = matchingProducts
-            .map((product) => {
-              const imageMarkup = product.imageUrl
-                ? `<img src="${escapeHtml(product.imageUrl)}" alt="${escapeHtml(product.title)}" loading="lazy">`
-                : `<div class="help-center__product-placeholder">${PLACEHOLDER_ICON}</div>`;
-              return `
-                <button type="button" class="help-center__product-card" data-product="${escapeHtml(product.handle)}">
-                  <span class="help-center__product-card-media">${imageMarkup}</span>
-                  <span class="help-center__product-card-title">${escapeHtml(product.title)}</span>
-                </button>
-              `;
-            })
-            .join("");
-          this.searchProducts.querySelectorAll("[data-product]").forEach((button) => {
-            button.addEventListener("click", () => {
-              this.openProduct(button.dataset.product || "");
-            });
-          });
-        }
-      }
-
-      if (filtered.length === 0 && matchingProducts.length === 0) {
+      if (filtered.length === 0) {
         this.searchResults.innerHTML = this.renderEmptyState(this.emptyText);
         return;
       }
 
-      if (tabItems.length === 0) {
-        this.searchResults.innerHTML = this.renderEmptyState(this.emptyText);
-        return;
-      }
-
-      this.renderGroupedResults(this.searchResults, tabItems);
+      this.searchResults.innerHTML = filtered
+        .map((item) => this.renderSearchResult(item))
+        .join("");
+      this.bindItemRows(this.searchResults);
     }
 
     bindVideoCards(container = this.results) {
@@ -1260,9 +1431,9 @@
         button.addEventListener("click", () => this.goHome());
       });
 
-      this.breadcrumb?.addEventListener("click", (event) => {
+      this.root.addEventListener("click", (event) => {
         const button = event.target.closest("[data-help-crumb]");
-        if (!button || !this.breadcrumb.contains(button)) return;
+        if (!button || !this.root.contains(button)) return;
 
         const action = button.dataset.helpCrumb;
         if (action === "home") {

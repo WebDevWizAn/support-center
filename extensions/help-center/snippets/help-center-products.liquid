@@ -16,8 +16,11 @@
 %}
 <section class="help-center__products" id="help-center-products">
   <h2 class="help-center__products-heading">{{ product_support_heading }}</h2>
-  <div class="help-center__product-tabs" data-help-product-tabs role="tablist" aria-label="{{ 'help_center.product_nav_label' | t }}"></div>
-  <div class="help-center__product-feature" data-help-product-feature></div>
+  <div
+    class="help-center__product-grid"
+    data-help-product-grid
+    aria-label="{{ 'help_center.product_nav_label' | t }}"
+  ></div>
   <p class="help-center__empty help-center__empty--products" data-help-products-empty hidden>
     {% render 'help-center-icon', name: 'product', class: 'help-center__icon--empty' %}
     <span>{{ no_products_text }}</span>

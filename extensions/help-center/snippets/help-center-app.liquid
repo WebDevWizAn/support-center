@@ -123,21 +123,21 @@
     assign show_contact = true
   endif
   if show_jump_nav == nil
-    assign show_jump_nav = true
+    assign show_jump_nav = false
   endif
 
   assign has_configured_products = has_configured_products | default: false
   assign products_json = products_json | default: '[]'
 
   assign color_background = color_background | default: '#FFFFFF'
-  assign color_text = color_text | default: '#1B1564'
+  assign color_text = color_text | default: '#171643'
   assign color_muted = color_muted | default: '#505668'
   assign color_accent = color_accent | default: '#1B1564'
   assign color_accent_text = color_accent_text | default: '#FFFFFF'
   assign color_card_background = color_card_background | default: '#F3F6F5'
   assign color_border = color_border | default: '#D8DEDA'
   assign color_input_background = color_input_background | default: '#FFFFFF'
-  assign color_hero_background = color_hero_background | default: '#FFFFFF'
+  assign color_hero_background = color_hero_background | default: '#F3F6F5'
   assign color_search_button = color_search_button | default: '#1B1564'
   assign color_jump_background = color_jump_background | default: '#F3F6F5'
 
@@ -151,20 +151,36 @@
   assign legacy_text = legacy_text | strip | downcase
   if legacy_bg == '#000000' and legacy_text == '#ffffff'
     assign color_background = '#FFFFFF'
-    assign color_text = '#1B1564'
+    assign color_text = '#171643'
     assign color_muted = '#505668'
     assign color_accent = '#1B1564'
     assign color_accent_text = '#FFFFFF'
     assign color_card_background = '#F3F6F5'
     assign color_border = '#D8DEDA'
     assign color_input_background = '#FFFFFF'
-    assign color_hero_background = '#FFFFFF'
+    assign color_hero_background = '#F3F6F5'
     assign color_search_button = '#1B1564'
     assign color_jump_background = '#F3F6F5'
   endif
 
-  assign padding_top = padding_top | default: 40
-  assign padding_bottom = padding_bottom | default: 48
+  assign color_hero_key = color_hero_background | strip | downcase
+  if color_hero_key == '#ffffff' or color_hero_key == '#fff'
+    assign color_hero_background = '#F3F6F5'
+  endif
+
+  assign color_text_key = color_text | strip | downcase
+  if color_text_key == '#1b1564'
+    assign color_text = '#171643'
+  endif
+
+  assign padding_top = padding_top | default: 0
+  assign padding_bottom = padding_bottom | default: 0
+  if padding_top == 40
+    assign padding_top = 0
+  endif
+  if padding_bottom == 48
+    assign padding_bottom = 0
+  endif
 
 %}
 
@@ -182,6 +198,7 @@
   data-show-manuals="{{ show_manuals }}"
   data-show-firmware="{{ show_firmware }}"
   data-configured-products-only="{% if has_configured_products %}true{% else %}false{% endif %}"
+  data-home-url="{{ routes.root_url }}"
   {{ shopify_attributes }}
   style="
     --hc-bg: {{ color_background }};
@@ -201,11 +218,6 @@
 >
   {% render 'help-center-icon-sprite' %}
   <div class="help-center__inner">
-    <nav
-      class="help-center__breadcrumb"
-      data-help-breadcrumb
-      aria-label="{{ 'help_center.breadcrumb_label' | t }}"
-    ></nav>
     <div class="help-center__view help-center__view--home" data-help-view-home>
       <div class="help-center__block help-center__block--hero" data-help-block="hero">
         {% render 'help-center-hero',
@@ -219,18 +231,20 @@
         %}
       </div>
 
-      <div class="help-center__block help-center__block--jump" data-help-block="jump">
-        {% render 'help-center-jump',
-          show_jump_nav: show_jump_nav,
-          show_contact: show_contact,
-          jump_product_label: jump_product_label,
-          jump_contact_label: jump_contact_label,
-          jump_order_label: jump_order_label,
-          order_tracking_url: order_tracking_url,
-          product_support_heading: product_support_heading,
-          contact_heading: contact_heading
-        %}
-      </div>
+      {% if show_jump_nav %}
+        <div class="help-center__block help-center__block--jump" data-help-block="jump">
+          {% render 'help-center-jump',
+            show_jump_nav: show_jump_nav,
+            show_contact: show_contact,
+            jump_product_label: jump_product_label,
+            jump_contact_label: jump_contact_label,
+            jump_order_label: jump_order_label,
+            order_tracking_url: order_tracking_url,
+            product_support_heading: product_support_heading,
+            contact_heading: contact_heading
+          %}
+        </div>
+      {% endif %}
 
       <div class="help-center__block help-center__block--products" data-help-block="products">
         {% render 'help-center-products',
@@ -249,42 +263,77 @@
     </div>
 
     <div class="help-center__view help-center__view--detail" data-help-view-detail hidden>
-      <div class="help-center__detail-top">
-        <button class="help-center__back" type="button" data-help-back>
-          {% render 'help-center-icon', name: 'back' %}
-          <span>{{ 'help_center.back_to_product_support' | t }}</span>
-        </button>
-        <form class="help-center__search-form help-center__search-form--compact" data-help-search-detail-form>
-          <div class="help-center__search-field">
-            {% render 'help-center-icon', name: 'search' %}
-            <input
-              class="help-center__search help-center__search--detail"
-              type="search"
-              name="q"
-              data-help-search-detail
-              placeholder="{{ search_placeholder | escape }}"
-              aria-label="{{ search_placeholder | escape }}"
-            >
-          </div>
-          <button class="help-center__search-btn" type="submit" data-help-search-detail-submit>
-            {% render 'help-center-icon', name: 'search' %}
-            <span>{{ search_button_text }}</span>
-          </button>
-        </form>
-      </div>
-
       <div class="help-center__detail-product" data-help-product-panel>
-        <div class="help-center__product-hero" data-help-product-hero></div>
+        <div class="help-center__product-hero" data-help-product-hero>
+          <nav
+            class="help-center__breadcrumb"
+            data-help-breadcrumb
+            aria-label="{{ 'help_center.breadcrumb_label' | t }}"
+          ></nav>
+          <div class="help-center__product-hero-copy" data-help-product-hero-copy></div>
+          <div class="help-center__product-hero-media" data-help-product-hero-media></div>
+        </div>
         <nav class="help-center__tabs" data-help-category-nav aria-label="{{ 'help_center.category_nav_label' | t }}"></nav>
         <div class="help-center__results" data-help-results></div>
       </div>
 
       <div class="help-center__detail-search" data-help-search-panel hidden>
-        <h1 class="help-center__section-title" data-help-detail-title></h1>
-        <p class="help-center__summary" data-help-summary></p>
-        <div class="help-center__product-grid help-center__product-grid--search" data-help-search-products></div>
-        <nav class="help-center__tabs" data-help-search-category-nav aria-label="{{ 'help_center.category_nav_label' | t }}"></nav>
-        <div class="help-center__results" data-help-search-results></div>
+        <section class="help-center__search-hero">
+          <nav
+            class="help-center__breadcrumb"
+            data-help-breadcrumb
+            aria-label="{{ 'help_center.breadcrumb_label' | t }}"
+          ></nav>
+          <h1 class="help-center__search-hero-title">{{ 'help_center.search_page_title' | t }}</h1>
+          <form class="help-center__search-form" data-help-search-detail-form>
+            <div class="help-center__search-field">
+              {% render 'help-center-icon', name: 'search', class: 'help-center__icon--stroke' %}
+              <input
+                class="help-center__search help-center__search--detail"
+                type="search"
+                name="q"
+                data-help-search-detail
+                placeholder="{{ search_placeholder | escape }}"
+                aria-label="{{ search_placeholder | escape }}"
+              >
+            </div>
+            <button class="help-center__search-btn" type="submit" data-help-search-detail-submit>
+              <span>{{ search_button_text }}</span>
+            </button>
+          </form>
+          {% if show_popular %}
+            <div class="help-center__popular" data-help-popular>
+              <span class="help-center__popular-label">{{ popular_label }}</span>
+              <div class="help-center__popular-list">
+                {% assign popular_lines = popular_items | default: '' | newline_to_br | split: '<br />' %}
+                {% for popular_line in popular_lines %}
+                  {% assign popular_item = popular_line | strip %}
+                  {% if popular_item != blank %}
+                    <button type="button" class="help-center__popular-item help-center__block help-center__block--popular" data-help-block="popular" data-help-popular-item="{{ popular_item | escape }}">
+                      {{ popular_item }}
+                    </button>
+                  {% endif %}
+                {% endfor %}
+              </div>
+            </div>
+          {% endif %}
+        </section>
+        <div class="help-center__search-workspace">
+          <aside class="help-center__search-filters" data-help-search-filters>
+            <div class="help-center__search-filter-title">
+              <h2>{{ 'help_center.search_filters' | t }}</h2>
+            </div>
+            <fieldset class="help-center__search-filter" data-help-search-product-filter></fieldset>
+            <fieldset class="help-center__search-filter" data-help-search-type-filter></fieldset>
+          </aside>
+          <div class="help-center__search-results-panel">
+            <h2 class="help-center__search-total" data-help-detail-title></h2>
+            <p class="help-center__summary" data-help-summary hidden></p>
+            <div class="help-center__product-grid help-center__product-grid--search" data-help-search-products hidden></div>
+            <nav class="help-center__tabs" data-help-search-category-nav hidden aria-label="{{ 'help_center.category_nav_label' | t }}"></nav>
+            <div class="help-center__results help-center__search-results" data-help-search-results></div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -329,6 +378,24 @@
       "breadcrumbLabel": {{ 'help_center.breadcrumb_label' | t | json }},
       "breadcrumbSupport": {{ 'help_center.breadcrumb_support' | t | json }},
       "breadcrumbProductSupport": {{ 'help_center.breadcrumb_product_support' | t | json }},
+      "breadcrumbHome": {{ 'help_center.breadcrumb_home' | t | json }},
+      "breadcrumbHelpCenter": {{ 'help_center.breadcrumb_help_center' | t | json }},
+      "breadcrumbSearchResults": {{ 'help_center.breadcrumb_search_results' | t | json }},
+      "viewSupport": {{ 'help_center.view_support' | t | json }},
+      "itemsCount": {{ 'help_center.items_count' | t | json }},
+      "itemCount": {{ 'help_center.item_count' | t | json }},
+      "searchPageTitle": {{ 'help_center.search_page_title' | t | json }},
+      "searchFilters": {{ 'help_center.search_filters' | t | json }},
+      "searchAllProducts": {{ 'help_center.search_all_products' | t | json }},
+      "searchAllContent": {{ 'help_center.search_all_content' | t | json }},
+      "searchArticles": {{ 'help_center.search_articles' | t | json }},
+      "searchVideos": {{ 'help_center.search_videos' | t | json }},
+      "searchManuals": {{ 'help_center.search_manuals' | t | json }},
+      "searchResultsCount": {{ 'help_center.search_results_count' | t | json }},
+      "searchResultCount": {{ 'help_center.search_result_count' | t | json }},
+      "watchVideo": {{ 'help_center.watch_video' | t | json }},
+      "viewAnswer": {{ 'help_center.view_answer' | t | json }},
+      "readArticle": {{ 'help_center.read_article' | t | json }},
       "tabVideos": {{ 'help_center.tab_videos' | t | json }},
       "tabFaq": {{ 'help_center.tab_faq' | t | json }},
       "tabTutorials": {{ 'help_center.tab_tutorials' | t | json }},
@@ -343,7 +410,8 @@
       "collapse": {{ 'help_center.collapse' | t | json }},
       "expand": {{ 'help_center.expand' | t | json }},
       "noContentYet": {{ 'help_center.no_content_yet' | t | json }},
-      "searchProducts": {{ 'help_center.search_products' | t | json }}
+      "searchProducts": {{ 'help_center.search_products' | t | json }},
+      "searchContentType": {{ 'help_center.search_content_type' | t | json }}
     }
   </script>
 
