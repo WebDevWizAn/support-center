@@ -147,6 +147,22 @@ export default function TranslationWorkspace({
     });
   }, [entries, query, statusFilter]);
 
+  const sidebarEntries = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return entries;
+    return entries.filter((entry) => {
+      const haystack = [
+        entry.title,
+        entry.productLabel,
+        ...Object.values(entry.source),
+        ...Object.values(entry.translation),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(needle);
+    });
+  }, [entries, query]);
+
   const workspacePath = (next: Record<string, string | null>) => {
     const params = new URLSearchParams(searchParams);
     for (const [key, value] of Object.entries(next)) {
@@ -240,7 +256,6 @@ export default function TranslationWorkspace({
           name: selectedEntry.title,
           language: selectedLanguage.label,
         })}
-        inlineSize="large"
       >
         <s-link slot="breadcrumb-actions" href={workspacePath({ id: null })}>
           {t("translations.backToList")}
@@ -353,6 +368,68 @@ export default function TranslationWorkspace({
                 </s-stack>
               </div>
             </div>
+          </s-stack>
+        </s-section>
+        <s-section slot="aside" heading={t("translations.sidebarHeading")}>
+          <s-stack gap="base">
+            <s-select
+              label={t("translations.columnResource")}
+              value={contentKey}
+              onChange={(event) => {
+                const next = readFieldValue(event.currentTarget as FieldElement);
+                navigate(workspacePath({ type: next, id: null }));
+              }}
+            >
+              {(["category", ...CONTENT_TAB_KEYS] as ContentTypeKey[]).map((tabKey) => (
+                <s-option key={tabKey} value={tabKey}>
+                  {getLocalizedContentType(tabKey, locale).heading}
+                </s-option>
+              ))}
+            </s-select>
+            <s-search-field
+              label={t("translations.sidebarSearch")}
+              labelAccessibilityVisibility="exclusive"
+              placeholder={t("translations.sidebarSearch")}
+              value={query}
+              onChange={(event) =>
+                setQuery(readFieldValue(event.currentTarget as FieldElement))
+              }
+            ></s-search-field>
+            {sidebarEntries.length === 0 ? (
+              <s-text color="subdued">{t("translations.sidebarEmpty")}</s-text>
+            ) : (
+              <div className="translation-sidebar">
+                {sidebarEntries.map((entry) => {
+                  const title = richTextToPlainText(entry.title) || entry.title;
+                  const current = entry.id === selectedEntry.id;
+                  return (
+                    <s-clickable
+                      key={entry.id}
+                      href={workspacePath({ id: entry.id })}
+                      accessibilityLabel={title}
+                      padding="small"
+                      background={current ? "subdued" : "base"}
+                      borderRadius="base"
+                    >
+                      <s-stack gap="small-200">
+                        {current ? (
+                          <s-text type="strong">{title}</s-text>
+                        ) : (
+                          <s-text>{title}</s-text>
+                        )}
+                        <s-badge tone={statusTone(entry.status)}>
+                          {entry.status === "translated"
+                            ? t("contentManager.translated")
+                            : entry.status === "outdated"
+                              ? t("translations.outdated")
+                              : t("contentManager.untranslated")}
+                        </s-badge>
+                      </s-stack>
+                    </s-clickable>
+                  );
+                })}
+              </div>
+            )}
           </s-stack>
         </s-section>
       </s-page>

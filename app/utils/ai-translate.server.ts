@@ -20,7 +20,7 @@ import {
 const WORKERS_AI_MODEL = "@cf/zai-org/glm-4.7-flash";
 const OPENAI_MODEL = "gpt-4o-mini";
 const URL_FIELD_KEYS = new Set(["video_url", "file_url"]);
-const MAX_OUTPUT_TOKENS = 4096;
+const MAX_OUTPUT_TOKENS = 8192;
 
 interface WorkersAiBinding {
   run(model: string, input: Record<string, unknown>): Promise<unknown>;
@@ -62,24 +62,64 @@ function restoreTranslatedValue(original: string, translated: string): string {
 function stringifyFields(value: Record<string, unknown>): Record<string, string> {
   const values: Record<string, string> = {};
   for (const [key, item] of Object.entries(value)) {
-    values[key] = typeof item === "string" ? item : String(item ?? "");
+    if (typeof item === "string") {
+      values[key] = item;
+    } else if (item == null) {
+      values[key] = "";
+    }
   }
   return values;
 }
 
-function extractJsonObject(raw: string): Record<string, string> {
-  const trimmed = raw.trim();
+function stripModelWrappers(raw: string): string {
+  return raw
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .replace(/```(?:json)?/gi, "")
+    .trim();
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+function flattenTranslatedObject(
+  value: Record<string, unknown>,
+  expectedKeys: string[],
+): Record<string, string> | null {
+  const nested = asRecord(value.fields);
+  const nestedHasExpected =
+    nested &&
+    (expectedKeys.length === 0
+      ? Object.values(nested).some((item) => typeof item === "string")
+      : expectedKeys.some((key) => key in nested));
+  const source = nestedHasExpected ? nested : value;
+  const values = stringifyFields(source);
+  if (
+    expectedKeys.length > 0 &&
+    !expectedKeys.some((key) => typeof values[key] === "string")
+  ) {
+    return null;
+  }
+  return values;
+}
+
+function extractJsonObject(
+  raw: string,
+  expectedKeys: string[],
+): Record<string, string> | null {
+  const trimmed = stripModelWrappers(raw);
   const start = trimmed.indexOf("{");
   const end = trimmed.lastIndexOf("}");
-  if (start < 0 || end <= start) {
-    throw new Error("AI translation did not return JSON.");
-  }
+  if (start < 0 || end <= start) return null;
 
-  const parsed = JSON.parse(trimmed.slice(start, end + 1)) as Record<
-    string,
-    unknown
-  >;
-  return stringifyFields(parsed);
+  try {
+    const parsed = JSON.parse(trimmed.slice(start, end + 1)) as unknown;
+    const record = asRecord(parsed);
+    return record ? flattenTranslatedObject(record, expectedKeys) : null;
+  } catch {
+    return null;
+  }
 }
 
 function contentToText(content: unknown): string {
@@ -96,45 +136,55 @@ function contentToText(content: unknown): string {
     .join("");
 }
 
-function extractTranslatedFields(result: unknown): Record<string, string> {
-  if (typeof result === "string") {
-    return extractJsonObject(result);
-  }
-  if (!result || typeof result !== "object") {
-    throw new Error("AI translation did not return JSON.");
-  }
+function unwrapAiPayload(result: unknown): unknown {
+  const record = asRecord(result);
+  if (!record) return result;
+  if (record.result && typeof record.result === "object") return record.result;
+  return record;
+}
 
-  const payload = result as {
-    response?: unknown;
-    result?: { response?: unknown };
-    choices?: Array<{ message?: { content?: unknown } }>;
-  };
+function collectCandidateTexts(result: unknown): unknown[] {
+  if (typeof result === "string") return [result];
+  const payload = asRecord(unwrapAiPayload(result));
+  if (!payload) return [];
 
-  const candidates: unknown[] = [
+  const choice = Array.isArray(payload.choices) ? payload.choices[0] : null;
+  const message = asRecord(asRecord(choice)?.message);
+  return [
     payload.response,
-    payload.result?.response,
-    payload.choices?.[0]?.message?.content,
+    message?.content,
+    message?.reasoning_content,
+    message?.reasoning,
+    payload.reasoning_content,
+    payload.reasoning,
   ];
+}
 
-  for (const candidate of candidates) {
+function extractTranslatedFields(
+  result: unknown,
+  expectedKeys: string[] = [],
+): Record<string, string> {
+  for (const candidate of collectCandidateTexts(result)) {
     if (candidate == null) continue;
     if (typeof candidate === "string" && candidate.trim()) {
-      return extractJsonObject(candidate);
+      const parsed = extractJsonObject(candidate, expectedKeys);
+      if (parsed) return parsed;
     }
     if (Array.isArray(candidate)) {
-      const text = contentToText(candidate);
-      if (text.trim()) return extractJsonObject(text);
+      const parsed = extractJsonObject(contentToText(candidate), expectedKeys);
+      if (parsed) return parsed;
     }
-    if (typeof candidate === "object" && !Array.isArray(candidate)) {
-      return stringifyFields(candidate as Record<string, unknown>);
+    const record = asRecord(candidate);
+    if (record) {
+      const parsed = flattenTranslatedObject(record, expectedKeys);
+      if (parsed) return parsed;
     }
   }
 
-  if (
-    Object.values(payload).some((value) => typeof value === "string") &&
-    !("choices" in payload)
-  ) {
-    return stringifyFields(payload as Record<string, unknown>);
+  const payload = asRecord(unwrapAiPayload(result));
+  if (payload && !("choices" in payload) && !("id" in payload)) {
+    const parsed = flattenTranslatedObject(payload, expectedKeys);
+    if (parsed) return parsed;
   }
 
   throw new Error("AI translation did not return JSON.");
@@ -145,21 +195,36 @@ function translationMessages(
   targetLocale: string,
   fields: Record<string, string>,
 ) {
+  const keys = Object.keys(fields);
   return [
     {
       role: "system",
-      content:
-        "You translate help-center content. Return only a JSON object with the same keys. Preserve HTML tags, attributes, URLs, product names, and placeholders. Do not add commentary.",
+      content: `You translate help-center content from ${languageName(sourceLocale)} to ${languageName(targetLocale)}. Translate every value, including titles. Keep brand and product names unchanged. Return only a JSON object with exactly these keys: ${keys.join(", ")}. Preserve HTML tags, attributes, URLs, and placeholders. Do not wrap the result in sourceLanguage, targetLanguage, or fields. Do not add commentary.`,
     },
     {
       role: "user",
-      content: JSON.stringify({
-        sourceLanguage: languageName(sourceLocale),
-        targetLanguage: languageName(targetLocale),
-        fields,
-      }),
+      content: JSON.stringify(fields),
     },
   ];
+}
+
+function jsonSchemaForFields(fields: Record<string, string>) {
+  const keys = Object.keys(fields);
+  return {
+    type: "json_schema" as const,
+    json_schema: {
+      name: "translated_fields",
+      strict: true,
+      schema: {
+        type: "object",
+        properties: Object.fromEntries(
+          keys.map((key) => [key, { type: "string" }]),
+        ),
+        required: keys,
+        additionalProperties: false,
+      },
+    },
+  };
 }
 
 async function runWorkersAi(
@@ -172,23 +237,34 @@ async function runWorkersAi(
     throw new Error("AI translation is not configured.");
   }
 
-  const input = {
+  const expectedKeys = Object.keys(fields);
+  const baseInput = {
     messages: translationMessages(sourceLocale, targetLocale, fields),
     temperature: 0.2,
-    max_tokens: MAX_OUTPUT_TOKENS,
-    response_format: { type: "json_object" },
+    max_completion_tokens: MAX_OUTPUT_TOKENS,
+    chat_template_kwargs: { enable_thinking: false },
   };
+  const attempts: Record<string, unknown>[] = [
+    { ...baseInput, response_format: jsonSchemaForFields(fields) },
+    { ...baseInput, response_format: { type: "json_object" } },
+    baseInput,
+  ];
 
-  try {
-    return extractTranslatedFields(await ai.run(WORKERS_AI_MODEL, input));
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "";
-    if (!/JSON Mode couldn't be met|did not return JSON|response_format/i.test(message)) {
-      throw error;
+  let lastError: unknown;
+  for (const input of attempts) {
+    try {
+      return extractTranslatedFields(
+        await ai.run(WORKERS_AI_MODEL, input),
+        expectedKeys,
+      );
+    } catch (error) {
+      lastError = error;
     }
-    const { response_format: _ignored, ...plainInput } = input;
-    return extractTranslatedFields(await ai.run(WORKERS_AI_MODEL, plainInput));
   }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("AI translation did not return JSON.");
 }
 
 async function runOpenAi(
@@ -220,7 +296,7 @@ async function runOpenAi(
     throw new Error(`AI translation failed (${response.status}).`);
   }
 
-  return extractTranslatedFields(await response.json());
+  return extractTranslatedFields(await response.json(), Object.keys(fields));
 }
 
 async function translateFields(

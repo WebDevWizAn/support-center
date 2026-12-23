@@ -33,8 +33,24 @@
   gap: 12px;
 }
 
+.translation-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: min(70vh, 720px);
+  overflow: auto;
+}
+
+.translation-sidebar__item {
+  display: block;
+}
+
 @media (max-width: 900px) {
   .translation-editor {
     grid-template-columns: 1fr;
+  }
+
+  .translation-sidebar {
+    max-height: 280px;
   }
 }
