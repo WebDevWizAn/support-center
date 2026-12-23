@@ -90,9 +90,11 @@ export async function migrateLegacyProductAssociations(
       },
     ];
 
-    if (resolved.unmatched.length === 0) {
-      fields.push({ key: LEGACY_PRODUCT_FIELD_KEY, value: "" });
-    }
+    const handles = formatProductHandles([
+      ...resolved.products.map((product) => product.handle),
+      ...resolved.unmatched,
+    ]);
+    fields.push({ key: LEGACY_PRODUCT_FIELD_KEY, value: handles });
 
     await updateMetaobjectFields(admin, entry.id, fields);
 
@@ -100,12 +102,34 @@ export async function migrateLegacyProductAssociations(
     entry.fields[PRODUCT_FIELD_KEY] = formatProductHandles(
       resolved.products.map((product) => product.handle),
     );
-    if (resolved.unmatched.length === 0) {
-      entry.fields[LEGACY_PRODUCT_FIELD_KEY] = "";
-    }
+    entry.fields[LEGACY_PRODUCT_FIELD_KEY] = handles;
 
     migrated += 1;
   }
 
   return migrated;
+}
+
+export async function backfillStorefrontProductHandles(
+  admin: AdminApiContext,
+  entries: MetaobjectEntry[],
+  limit = 100,
+): Promise<number> {
+  let updated = 0;
+
+  for (const entry of entries) {
+    if (updated >= limit) break;
+
+    const handles = (entry.fields[PRODUCT_FIELD_KEY] ?? "").trim();
+    const stored = (entry.fields[LEGACY_PRODUCT_FIELD_KEY] ?? "").trim();
+    if (!handles || stored) continue;
+
+    await updateMetaobjectFields(admin, entry.id, [
+      { key: LEGACY_PRODUCT_FIELD_KEY, value: handles },
+    ]);
+    entry.fields[LEGACY_PRODUCT_FIELD_KEY] = handles;
+    updated += 1;
+  }
+
+  return updated;
 }

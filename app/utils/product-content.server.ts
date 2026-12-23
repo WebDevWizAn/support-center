@@ -6,7 +6,11 @@ import {
   type ContentTypeKey,
 } from "../models/content-types";
 import { listMetaobjects, type MetaobjectEntry } from "./metaobjects.server";
-import { migrateLegacyProductAssociations } from "./product-association.server";
+import {
+  backfillStorefrontProductHandles,
+  migrateLegacyProductAssociations,
+} from "./product-association.server";
+import { syncHelpCenterCatalog } from "./help-center-catalog.server";
 import { listStoreProducts, type StoreProduct } from "./products.server";
 import {
   entryIncludesProduct,
@@ -48,11 +52,14 @@ export async function loadProductContent(
     ),
   ]);
 
-  await migrateLegacyProductAssociations(
-    admin,
-    products,
-    groups.flatMap((group) => group.entries),
-  );
+  const entries = groups.flatMap((group) => group.entries);
+  await migrateLegacyProductAssociations(admin, products, entries);
+  await backfillStorefrontProductHandles(admin, entries);
+  try {
+    await syncHelpCenterCatalog(admin, products, groups);
+  } catch {
+    // Storefront catalog sync should not block admin content management.
+  }
 
   return { products, groups };
 }

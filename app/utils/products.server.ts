@@ -12,6 +12,9 @@ interface ProductNode {
   id: string;
   title: string;
   handle: string;
+  description?: string | null;
+  status?: string | null;
+  onlineStoreUrl?: string | null;
   featuredImage?: { url?: string | null } | null;
 }
 
@@ -35,6 +38,9 @@ export async function listStoreProducts(
               id
               title
               handle
+              description
+              status
+              onlineStoreUrl
               featuredImage {
                 url
               }
@@ -61,6 +67,9 @@ export async function listStoreProducts(
         title: node.title,
         handle: node.handle,
         imageUrl: node.featuredImage?.url ?? "",
+        description: node.description ?? "",
+        status: node.status ?? "",
+        onlineStoreUrl: node.onlineStoreUrl ?? "",
       });
     }
 

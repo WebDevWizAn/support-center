@@ -1,12 +1,17 @@
 {% doc %}
-  Returns comma-separated product handles from product references, with a legacy text fallback.
+  Returns comma-separated product handles from stored handles, with a product-reference fallback.
+  Stored handles stay available when a product is draft, archived, or unpublished.
   @param {object} [products] - Product reference, product reference list, or blank
-  @param {string} [legacy] - Legacy comma-separated product handles or titles
+  @param {string} [legacy] - Stored comma-separated product handles or titles
 {% enddoc %}
 {%- liquid
   assign product_handles = ''
 
-  if products != blank
+  if legacy != blank
+    assign product_handles = legacy
+  endif
+
+  if product_handles == blank and products != blank
     if products.handle != blank
       assign product_handles = products.handle
     else
@@ -19,10 +24,6 @@
         endif
       endfor
     endif
-  endif
-
-  if product_handles == blank and legacy != blank
-    assign product_handles = legacy
   endif
 -%}
 {{- product_handles | strip -}}

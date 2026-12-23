@@ -12,6 +12,7 @@ import { createTranslator } from "../i18n/translator";
 import { useI18n } from "../i18n/use-i18n";
 import ProductMappingField from "../components/ProductMappingField";
 import { listStoreProducts } from "../utils/products.server";
+import { loadProductContent } from "../utils/product-content.server";
 import { loadZendeskHelpCenter } from "../utils/zendesk.server";
 import {
   importZendeskHelpCenterBatch,
@@ -109,6 +110,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         Number.isFinite(offset) ? offset : 0,
         ZENDESK_IMPORT_BATCH_SIZE,
       );
+
+      if (batch.done) {
+        await loadProductContent(admin, locale);
+      }
 
       return {
         ok: true as const,

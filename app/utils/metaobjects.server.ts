@@ -11,6 +11,7 @@ import {
   LEGACY_PRODUCT_FIELD_KEY,
   parseProductTokens,
   PRODUCT_FIELD_KEY,
+  resolveProductTokens,
 } from "./products.shared";
 
 export interface MetaobjectEntry {
@@ -135,7 +136,12 @@ async function encodeWritableFields(
 
   const source = productsField?.value || legacyField?.value || "";
   const products = await listStoreProducts(admin);
+  const resolved = resolveProductTokens(source, products);
   const encoded = encodeProductReferenceValue(source, products);
+  const handles = formatProductHandles([
+    ...resolved.products.map((product) => product.handle),
+    ...resolved.unmatched,
+  ]);
 
   return [
     ...fields.filter(
@@ -144,7 +150,7 @@ async function encodeWritableFields(
         field.key !== LEGACY_PRODUCT_FIELD_KEY,
     ),
     { key: PRODUCT_FIELD_KEY, value: encoded },
-    { key: LEGACY_PRODUCT_FIELD_KEY, value: "" },
+    { key: LEGACY_PRODUCT_FIELD_KEY, value: handles },
   ];
 }
 

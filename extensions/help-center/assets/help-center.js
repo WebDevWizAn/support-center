@@ -376,6 +376,7 @@
       );
 
       this.tabDefinitions = this.buildTabDefinitions();
+      this.ensureContentProducts();
       this.supportProducts = this.buildSupportProducts();
       this.featuredProduct = this.supportProducts[0]?.handle || "";
       this.readUrlState();
@@ -439,17 +440,40 @@
       return tabs;
     }
 
-    buildSupportProducts() {
-      if (this.configuredProductsOnly) {
-        return this.products;
-      }
-
+    contentProductHandles() {
       const handlesWithContent = new Set();
       for (const item of this.items) {
         for (const handle of item.productModels) {
           handlesWithContent.add(handle);
         }
       }
+      return handlesWithContent;
+    }
+
+    ensureContentProducts() {
+      for (const handle of this.contentProductHandles()) {
+        if (!handle || this.productMap[handle]) continue;
+        const product = {
+          handle,
+          title: handle,
+          description: "",
+          imageUrl: "",
+          url: "",
+        };
+        this.products.push(product);
+        this.productMap[handle] = product;
+      }
+    }
+
+    buildSupportProducts() {
+      const handlesWithContent = this.contentProductHandles();
+      if (this.configuredProductsOnly) {
+        return this.products.filter(
+          (product) =>
+            product.configured || handlesWithContent.has(product.handle),
+        );
+      }
+
       return this.products.filter((product) =>
         handlesWithContent.has(product.handle),
       );

@@ -3,36 +3,88 @@
   if block.settings.products.count > 0
     assign has_configured_products = true
   endif
+  assign catalog_snapshots = shop.metafields['$app']['help_center_products'].value
 -%}
 
 {%- capture help_center_products_json -%}
 [
 {%- assign first_product = true -%}
+{%- assign emitted_handles = ',' -%}
 {%- if has_configured_products -%}
   {%- for product in block.settings.products -%}
     {%- if product != blank -%}
       {%- unless first_product -%},{%- endunless -%}
       {%- assign first_product = false -%}
-      {
-        "handle": {{ product.handle | json }},
-        "title": {{ product.title | json }},
-        "description": {{ product.description | strip_html | truncate: 220 | json }},
-        "imageUrl": {% if product.featured_image %}{{ product.featured_image | image_url: width: 900 | json }}{% else %}""{% endif %},
-        "url": {{ product.url | json }}
-      }
+      {%- assign emitted_handles = emitted_handles | append: product.handle | append: ',' -%}
+      {%- assign product_image_url = '' -%}
+      {%- if product.featured_image -%}
+        {%- assign product_image_url = product.featured_image | image_url: width: 900 -%}
+      {%- endif -%}
+      {%- assign product_description = product.description | strip_html | truncate: 220 -%}
+      {% render 'help-center-product-card-json',
+        handle: product.handle,
+        title: product.title,
+        description: product_description,
+        image_url: product_image_url,
+        url: product.url,
+        configured: true
+      %}
+    {%- endif -%}
+  {%- endfor -%}
+  {%- if catalog_snapshots != blank -%}
+    {%- for item in catalog_snapshots -%}
+      {%- assign snapshot_handle = item.handle | default: '' | strip -%}
+      {%- if snapshot_handle != blank and item.storefrontVisible == false -%}
+        {%- assign snapshot_needle = ',' | append: snapshot_handle | append: ',' -%}
+        {%- unless emitted_handles contains snapshot_needle -%}
+          {%- unless first_product -%},{%- endunless -%}
+          {%- assign first_product = false -%}
+          {%- assign emitted_handles = emitted_handles | append: snapshot_handle | append: ',' -%}
+          {% render 'help-center-product-card-json',
+            handle: snapshot_handle,
+            title: item.title,
+            description: item.description,
+            image_url: item.imageUrl,
+            url: item.url,
+            configured: false
+          %}
+        {%- endunless -%}
+      {%- endif -%}
+    {%- endfor -%}
+  {%- endif -%}
+{%- elsif catalog_snapshots != blank -%}
+  {%- for item in catalog_snapshots -%}
+    {%- assign snapshot_handle = item.handle | default: '' | strip -%}
+    {%- if snapshot_handle != blank -%}
+      {%- unless first_product -%},{%- endunless -%}
+      {%- assign first_product = false -%}
+      {% render 'help-center-product-card-json',
+        handle: snapshot_handle,
+        title: item.title,
+        description: item.description,
+        image_url: item.imageUrl,
+        url: item.url,
+        configured: false
+      %}
     {%- endif -%}
   {%- endfor -%}
 {%- else -%}
   {%- for product in collections.all.products limit: 250 -%}
     {%- unless first_product -%},{%- endunless -%}
     {%- assign first_product = false -%}
-    {
-      "handle": {{ product.handle | json }},
-      "title": {{ product.title | json }},
-      "description": {{ product.description | strip_html | truncate: 220 | json }},
-      "imageUrl": {% if product.featured_image %}{{ product.featured_image | image_url: width: 900 | json }}{% else %}""{% endif %},
-      "url": {{ product.url | json }}
-    }
+    {%- assign product_image_url = '' -%}
+    {%- if product.featured_image -%}
+      {%- assign product_image_url = product.featured_image | image_url: width: 900 -%}
+    {%- endif -%}
+    {%- assign product_description = product.description | strip_html | truncate: 220 -%}
+    {% render 'help-center-product-card-json',
+      handle: product.handle,
+      title: product.title,
+      description: product_description,
+      image_url: product_image_url,
+      url: product.url,
+      configured: false
+    %}
   {%- endfor -%}
 {%- endif -%}
 ]

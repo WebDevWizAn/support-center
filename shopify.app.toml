@@ -313,6 +313,12 @@ type = "number_integer"
 name = "Published"
 type = "boolean"
 
+[shop.metafields.app.help_center_products]
+type = "json"
+name = "Help Center Products"
+description = "Product cards for the help center storefront, including unpublished products"
+access.storefront = "public_read"
+
 [webhooks]
 api_version = "2026-10"
 

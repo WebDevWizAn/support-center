@@ -3,6 +3,9 @@ export interface StoreProduct {
   title: string;
   handle: string;
   imageUrl?: string;
+  description?: string;
+  status?: string;
+  onlineStoreUrl?: string;
 }
 
 export interface ProductCardData {
