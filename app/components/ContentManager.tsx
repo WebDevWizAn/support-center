@@ -777,8 +777,7 @@ export default function ContentManager({
   const [searchParams] = useSearchParams();
   const translating = Boolean(selectedLanguage && !selectedLanguage.primary);
   const canSaveTranslation =
-    !translating ||
-    Boolean(selectedLanguage?.available && selectedLanguage?.published);
+    !translating || Boolean(selectedLanguage?.available);
   const fetcher = useFetcher<{
     ok?: boolean;
     message?: string;

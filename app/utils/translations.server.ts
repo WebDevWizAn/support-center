@@ -114,6 +114,8 @@ export function resolveSelectedLanguage(
   );
 }
 
+const TRANSLATION_BATCH_SIZE = 50;
+
 export async function loadTranslationsByResource(
   admin: AdminApiContext,
   locale: string,
@@ -122,43 +124,52 @@ export async function loadTranslationsByResource(
   const translations = new Map<string, Record<string, string>>();
   const ids = [...resourceIds];
 
-  for (let index = 0; index < ids.length; index += 10) {
-    const chunk = ids.slice(index, index + 10);
-    const results = await Promise.all(
-      chunk.map(async (resourceId) => {
-        const response = await admin.graphql(
-          `#graphql
-            query SupportCenterMetaobjectTranslation($id: ID!, $locale: String!) {
-              translatableResource(resourceId: $id) {
-                resourceId
-                translations(locale: $locale) {
-                  key
-                  value
-                }
-              }
-            }`,
-          { variables: { id: resourceId, locale } },
-        );
-        const json = await readGraphql(response);
-        const resource = json.data?.translatableResource as
-          | {
-              resourceId?: string;
-              translations?: Array<{ key?: string; value?: string | null }>;
-            }
-          | null
-          | undefined;
-        const fields: Record<string, string> = {};
-        for (const item of resource?.translations ?? []) {
-          if (item.key && item.value) {
-            fields[item.key] = item.value;
-          }
-        }
-        return [resourceId, fields] as const;
-      }),
-    );
+  for (const resourceId of ids) {
+    translations.set(resourceId, {});
+  }
 
-    for (const [resourceId, fields] of results) {
-      translations.set(resourceId, fields);
+  for (let index = 0; index < ids.length; index += TRANSLATION_BATCH_SIZE) {
+    const chunk = ids.slice(index, index + TRANSLATION_BATCH_SIZE);
+    const response = await admin.graphql(
+      `#graphql
+        query SupportCenterMetaobjectTranslations(
+          $resourceIds: [ID!]!
+          $locale: String!
+          $first: Int!
+        ) {
+          translatableResourcesByIds(first: $first, resourceIds: $resourceIds) {
+            nodes {
+              resourceId
+              translations(locale: $locale) {
+                key
+                value
+              }
+            }
+          }
+        }`,
+      {
+        variables: {
+          resourceIds: chunk,
+          locale,
+          first: chunk.length,
+        },
+      },
+    );
+    const json = await readGraphql(response);
+    const nodes = (json.data?.translatableResourcesByIds?.nodes ?? []) as Array<{
+      resourceId?: string;
+      translations?: Array<{ key?: string; value?: string | null }>;
+    }>;
+
+    for (const resource of nodes) {
+      if (!resource.resourceId) continue;
+      const fields: Record<string, string> = {};
+      for (const item of resource.translations ?? []) {
+        if (item.key && item.value) {
+          fields[item.key] = item.value;
+        }
+      }
+      translations.set(resource.resourceId, fields);
     }
   }
 

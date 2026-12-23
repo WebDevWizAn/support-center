@@ -31,6 +31,7 @@ export interface ContentGroup {
 export async function loadProductContent(
   admin: AdminApiContext,
   locale: Locale,
+  options?: { mutate?: boolean },
 ): Promise<{ products: StoreProduct[]; groups: ContentGroup[] }> {
   const [products, groups] = await Promise.all([
     listStoreProducts(admin),
@@ -52,13 +53,15 @@ export async function loadProductContent(
     ),
   ]);
 
-  const entries = groups.flatMap((group) => group.entries);
-  await migrateLegacyProductAssociations(admin, products, entries);
-  await backfillStorefrontProductHandles(admin, entries, products);
-  try {
-    await syncHelpCenterCatalog(admin, products, groups);
-  } catch {
-    // Storefront catalog sync should not block admin content management.
+  if (options?.mutate !== false) {
+    const entries = groups.flatMap((group) => group.entries);
+    await migrateLegacyProductAssociations(admin, products, entries);
+    await backfillStorefrontProductHandles(admin, entries, products);
+    try {
+      await syncHelpCenterCatalog(admin, products, groups);
+    } catch {
+      // Storefront catalog sync should not block admin content management.
+    }
   }
 
   return { products, groups };

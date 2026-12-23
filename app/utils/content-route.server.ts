@@ -86,7 +86,9 @@ export async function contentLoader(
   const loadEntries = async () => {
     if (productHandle && contentKey !== "category") {
       const [{ products, groups }, categories] = await Promise.all([
-        loadProductContent(admin, locale),
+        loadProductContent(admin, locale, {
+          mutate: selectedLanguage.primary,
+        }),
         categoryConfig ? listMetaobjects(admin, categoryConfig) : Promise.resolve([]),
       ]);
       const product = products.find((item) => item.handle === productHandle) ?? {
@@ -130,8 +132,20 @@ export async function contentLoader(
       const defaultCategoryNames = new Map(
         categories.map((entry) => [entry.id, entry.fields.name ?? ""]),
       );
+      const translationEntries =
+        productHandle && contentKey !== "category"
+          ? entries.filter((entry) =>
+              entryIncludesProduct(
+                productAssociationValue(entry.fields),
+                loaded.products.find((item) => item.handle === productHandle) ?? {
+                  handle: productHandle,
+                  title: productHandle,
+                },
+              ),
+            )
+          : entries;
       const resourceIds = new Set(
-        [...entries, ...categories].map((entry) => entry.id),
+        [...translationEntries, ...categories].map((entry) => entry.id),
       );
       const translations = await loadTranslationsByResource(
         admin,
@@ -238,9 +252,6 @@ export async function contentAction(
         if (!selectedLanguage.available) {
           return { ok: false, message: t("messages.localeUnavailable") };
         }
-        if (!selectedLanguage.published) {
-          return { ok: false, message: t("messages.localeUnpublished") };
-        }
 
         const id = String(formData.get("id") ?? "");
         if (!id) {
@@ -289,9 +300,6 @@ export async function contentAction(
       }
       if (!selectedLanguage.available) {
         return { ok: false, message: t("messages.localeUnavailable") };
-      }
-      if (intent === "ai-translate-save" && !selectedLanguage.published) {
-        return { ok: false, message: t("messages.localeUnpublished") };
       }
 
       const id = String(formData.get("id") ?? "");
