@@ -27,12 +27,14 @@ export const en: MessageTree = {
     quickLinks: "Quick links",
     storefrontHeading: "Storefront setup",
     storefrontIntro:
-      "Create a storefront Help Center page with global search and product model filtering:",
-    storefrontStep1:
-      'Go to Online Store → Pages → Add page (e.g. "Help Center")',
-    storefrontStep2:
-      "Open Theme Editor → Pages → select your Help Center page",
-    storefrontStep3: 'Add section → Apps → "Help Center" block',
+      "After install, the app creates the Help Center template and a storefront page bound to that template.",
+    storefrontReady: "Help Center page is ready: {{url}}",
+    storefrontOpen: "Open storefront page",
+    storefrontNeedsScopes:
+      "Grant theme and page permissions so the app can create the Help Center template and page.",
+    storefrontGrantScopes: "Grant access and create page",
+    storefrontRetry: "Create storefront page again",
+    storefrontError: "Could not create the storefront page: {{message}}",
     storefrontStep4: "Create content and select applicable products from your catalog",
     storefrontStep5: "Only published entries appear on the storefront",
   },

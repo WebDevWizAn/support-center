@@ -5,16 +5,29 @@ import {
   shopifyApp,
 } from "@shopify/shopify-app-react-router/server";
 import { sessionStorage as appSessionStorage } from "./session-storage.server";
+import {
+  ensureHelpCenterStorefront,
+  resolveAppScopes,
+} from "./utils/help-center-storefront.server";
 
 const shopify = shopifyApp({
   apiKey: process.env.SHOPIFY_API_KEY,
   apiSecretKey: process.env.SHOPIFY_API_SECRET || "",
   apiVersion: ApiVersion.October25,
-  scopes: process.env.SCOPES?.split(","),
+  scopes: resolveAppScopes(process.env.SCOPES),
   appUrl: process.env.SHOPIFY_APP_URL || "",
   authPathPrefix: "/auth",
   sessionStorage: appSessionStorage,
   distribution: AppDistribution.AppStore,
+  hooks: {
+    afterAuth: async ({ admin }) => {
+      try {
+        await ensureHelpCenterStorefront(admin);
+      } catch (error) {
+        console.error("Help center storefront setup failed", error);
+      }
+    },
+  },
   future: {
     expiringOfflineAccessTokens: true,
   },
