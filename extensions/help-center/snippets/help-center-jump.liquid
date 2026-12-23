@@ -31,6 +31,11 @@
   if jump_order_label == blank
     assign jump_order_label = 'help_center.default_order_tracking' | t
   endif
+
+  assign order_tracking_url = order_tracking_url | default: ''
+  if order_tracking_url == blank
+    assign order_tracking_url = '/apps/order-tracking'
+  endif
 %}
 {% if show_jump_nav %}
   <nav class="help-center__jump" aria-label="{{ 'help_center.jump_nav_label' | t }}">
@@ -44,16 +49,9 @@
         <span>{{ jump_contact_label }}</span>
       </button>
     {% endif %}
-    {% if order_tracking_url != blank %}
-      <a class="help-center__jump-link" href="{{ order_tracking_url }}" target="_blank" rel="noopener">
-        {% render 'help-center-icon', name: 'order' %}
-        <span>{{ jump_order_label }}</span>
-      </a>
-    {% else %}
-      <span class="help-center__jump-link help-center__jump-link--static">
-        {% render 'help-center-icon', name: 'order' %}
-        <span>{{ jump_order_label }}</span>
-      </span>
-    {% endif %}
+    <a class="help-center__jump-link" href="{{ order_tracking_url }}">
+      {% render 'help-center-icon', name: 'order' %}
+      <span>{{ jump_order_label }}</span>
+    </a>
   </nav>
 {% endif %}
