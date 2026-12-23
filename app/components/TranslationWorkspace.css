@@ -1,3 +1,15 @@
+.translation-workspace {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.translation-workspace > s-section:first-child {
+  position: sticky;
+  top: 16px;
+}
+
 .translation-editor {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -43,6 +55,16 @@
 
 .translation-sidebar__item {
   display: block;
+}
+
+@media (max-width: 1100px) {
+  .translation-workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .translation-workspace > s-section:first-child {
+    position: static;
+  }
 }
 
 @media (max-width: 900px) {

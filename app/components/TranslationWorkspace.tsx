@@ -256,89 +256,167 @@ export default function TranslationWorkspace({
           name: selectedEntry.title,
           language: selectedLanguage.label,
         })}
+        inlineSize="large"
       >
         <s-link slot="breadcrumb-actions" href={workspacePath({ id: null })}>
           {t("translations.backToList")}
         </s-link>
-        <s-section>
-          <s-stack gap="base">
-            {unpublished ? (
-              <s-banner tone="warning">{t("contentManager.localeUnpublished")}</s-banner>
-            ) : null}
-            {selectedEntry.outdatedKeys.length > 0 ? (
-              <s-banner tone="warning">{t("translations.outdatedBanner")}</s-banner>
-            ) : null}
-            <s-stack direction="inline" gap="small">
-              <s-button
-                variant="primary"
-                onClick={saveTranslation}
-                loading={fetcher.state !== "idle" && fetcher.formData?.get("intent") === "save"}
-                disabled={!selectedLanguage.available || fetcher.state !== "idle"}
+        <div className="translation-workspace">
+          <s-section heading={t("translations.sidebarHeading")}>
+            <s-stack gap="base">
+              <s-select
+                label={t("translations.columnResource")}
+                value={contentKey}
+                onChange={(event) => {
+                  const next = readFieldValue(event.currentTarget as FieldElement);
+                  navigate(workspacePath({ type: next, id: null }));
+                }}
               >
-                {t("common.saveChanges")}
-              </s-button>
-              <s-button
-                onClick={runAiTranslate}
-                loading={
-                  fetcher.state !== "idle" &&
-                  fetcher.formData?.get("intent") === "ai-translate"
+                {(["category", ...CONTENT_TAB_KEYS] as ContentTypeKey[]).map((tabKey) => (
+                  <s-option key={tabKey} value={tabKey}>
+                    {getLocalizedContentType(tabKey, locale).heading}
+                  </s-option>
+                ))}
+              </s-select>
+              <s-search-field
+                label={t("translations.sidebarSearch")}
+                labelAccessibilityVisibility="exclusive"
+                placeholder={t("translations.sidebarSearch")}
+                value={query}
+                onChange={(event) =>
+                  setQuery(readFieldValue(event.currentTarget as FieldElement))
                 }
-                disabled={!selectedLanguage.available || fetcher.state !== "idle"}
-              >
-                {t("contentManager.aiTranslate")}
-              </s-button>
-            </s-stack>
-            <div className="translation-editor">
-              <div className="translation-editor__pane translation-editor__pane--source">
-                <s-heading>{defaultLanguage}</s-heading>
-                <s-stack gap="base">
-                  {translatableFields.map((field) => {
-                    const preview = sourcePreview(field, selectedEntry.source[field.key] ?? "");
-                    const htmlField =
-                      field.inputType === "html" ||
-                      field.inputType === "richtext" ||
-                      field.inputType === "textarea";
+              ></s-search-field>
+              {sidebarEntries.length === 0 ? (
+                <s-text color="subdued">{t("translations.sidebarEmpty")}</s-text>
+              ) : (
+                <div className="translation-sidebar">
+                  {sidebarEntries.map((entry) => {
+                    const title = richTextToPlainText(entry.title) || entry.title;
+                    const current = entry.id === selectedEntry.id;
                     return (
-                      <s-stack key={`source-${field.key}`} gap="small">
-                        <s-text color="subdued">{field.label}</s-text>
-                        {htmlField ? (
-                          <div
-                            className="translation-editor__preview"
-                            dangerouslySetInnerHTML={{
-                              __html: preview || t("translations.emptySource"),
-                            }}
-                          />
-                        ) : (
-                          <div className="translation-editor__preview">
-                            {preview || t("translations.emptySource")}
-                          </div>
-                        )}
-                      </s-stack>
+                      <s-clickable
+                        key={entry.id}
+                        href={workspacePath({ id: entry.id })}
+                        accessibilityLabel={title}
+                        padding="small"
+                        background={current ? "subdued" : "base"}
+                        borderRadius="base"
+                      >
+                        <s-stack gap="small-200">
+                          {current ? (
+                            <s-text type="strong">{title}</s-text>
+                          ) : (
+                            <s-text>{title}</s-text>
+                          )}
+                          <s-badge tone={statusTone(entry.status)}>
+                            {entry.status === "translated"
+                              ? t("contentManager.translated")
+                              : entry.status === "outdated"
+                                ? t("translations.outdated")
+                                : t("contentManager.untranslated")}
+                          </s-badge>
+                        </s-stack>
+                      </s-clickable>
                     );
                   })}
-                </s-stack>
-              </div>
-              <div className="translation-editor__pane">
-                <s-heading>{selectedLanguage.label}</s-heading>
-                <s-stack gap="base">
-                  {translatableFields.map((field) => {
-                    const htmlField =
-                      field.inputType === "html" || field.inputType === "richtext";
-                    if (htmlField) {
+                </div>
+              )}
+            </s-stack>
+          </s-section>
+          <s-section>
+            <s-stack gap="base">
+              {unpublished ? (
+                <s-banner tone="warning">{t("contentManager.localeUnpublished")}</s-banner>
+              ) : null}
+              {selectedEntry.outdatedKeys.length > 0 ? (
+                <s-banner tone="warning">{t("translations.outdatedBanner")}</s-banner>
+              ) : null}
+              <s-stack direction="inline" gap="small">
+                <s-button
+                  variant="primary"
+                  onClick={saveTranslation}
+                  loading={fetcher.state !== "idle" && fetcher.formData?.get("intent") === "save"}
+                  disabled={!selectedLanguage.available || fetcher.state !== "idle"}
+                >
+                  {t("common.saveChanges")}
+                </s-button>
+                <s-button
+                  onClick={runAiTranslate}
+                  loading={
+                    fetcher.state !== "idle" &&
+                    fetcher.formData?.get("intent") === "ai-translate"
+                  }
+                  disabled={!selectedLanguage.available || fetcher.state !== "idle"}
+                >
+                  {t("contentManager.aiTranslate")}
+                </s-button>
+              </s-stack>
+              <div className="translation-editor">
+                <div className="translation-editor__pane translation-editor__pane--source">
+                  <s-heading>{defaultLanguage}</s-heading>
+                  <s-stack gap="base">
+                    {translatableFields.map((field) => {
+                      const preview = sourcePreview(field, selectedEntry.source[field.key] ?? "");
+                      const htmlField =
+                        field.inputType === "html" ||
+                        field.inputType === "richtext" ||
+                        field.inputType === "textarea";
                       return (
-                        <RichTextEditor
-                          key={`target-${field.key}`}
-                          label={field.label}
-                          value={draft[field.key] ?? ""}
-                          onChange={(value) =>
-                            setDraft((current) => ({ ...current, [field.key]: value }))
-                          }
-                        />
+                        <s-stack key={`source-${field.key}`} gap="small">
+                          <s-text color="subdued">{field.label}</s-text>
+                          {htmlField ? (
+                            <div
+                              className="translation-editor__preview"
+                              dangerouslySetInnerHTML={{
+                                __html: preview || t("translations.emptySource"),
+                              }}
+                            />
+                          ) : (
+                            <div className="translation-editor__preview">
+                              {preview || t("translations.emptySource")}
+                            </div>
+                          )}
+                        </s-stack>
                       );
-                    }
-                    if (field.inputType === "textarea") {
+                    })}
+                  </s-stack>
+                </div>
+                <div className="translation-editor__pane">
+                  <s-heading>{selectedLanguage.label}</s-heading>
+                  <s-stack gap="base">
+                    {translatableFields.map((field) => {
+                      const htmlField =
+                        field.inputType === "html" || field.inputType === "richtext";
+                      if (htmlField) {
+                        return (
+                          <RichTextEditor
+                            key={`target-${field.key}`}
+                            label={field.label}
+                            value={draft[field.key] ?? ""}
+                            onChange={(value) =>
+                              setDraft((current) => ({ ...current, [field.key]: value }))
+                            }
+                          />
+                        );
+                      }
+                      if (field.inputType === "textarea") {
+                        return (
+                          <s-text-area
+                            key={`target-${field.key}`}
+                            label={field.label}
+                            value={draft[field.key] ?? ""}
+                            onChange={(event) =>
+                              setDraft((current) => ({
+                                ...current,
+                                [field.key]: readFieldValue(event.currentTarget as FieldElement),
+                              }))
+                            }
+                          ></s-text-area>
+                        );
+                      }
                       return (
-                        <s-text-area
+                        <s-text-field
                           key={`target-${field.key}`}
                           label={field.label}
                           value={draft[field.key] ?? ""}
@@ -348,90 +426,15 @@ export default function TranslationWorkspace({
                               [field.key]: readFieldValue(event.currentTarget as FieldElement),
                             }))
                           }
-                        ></s-text-area>
+                        ></s-text-field>
                       );
-                    }
-                    return (
-                      <s-text-field
-                        key={`target-${field.key}`}
-                        label={field.label}
-                        value={draft[field.key] ?? ""}
-                        onChange={(event) =>
-                          setDraft((current) => ({
-                            ...current,
-                            [field.key]: readFieldValue(event.currentTarget as FieldElement),
-                          }))
-                        }
-                      ></s-text-field>
-                    );
-                  })}
-                </s-stack>
+                    })}
+                  </s-stack>
+                </div>
               </div>
-            </div>
-          </s-stack>
-        </s-section>
-        <s-section slot="aside" heading={t("translations.sidebarHeading")}>
-          <s-stack gap="base">
-            <s-select
-              label={t("translations.columnResource")}
-              value={contentKey}
-              onChange={(event) => {
-                const next = readFieldValue(event.currentTarget as FieldElement);
-                navigate(workspacePath({ type: next, id: null }));
-              }}
-            >
-              {(["category", ...CONTENT_TAB_KEYS] as ContentTypeKey[]).map((tabKey) => (
-                <s-option key={tabKey} value={tabKey}>
-                  {getLocalizedContentType(tabKey, locale).heading}
-                </s-option>
-              ))}
-            </s-select>
-            <s-search-field
-              label={t("translations.sidebarSearch")}
-              labelAccessibilityVisibility="exclusive"
-              placeholder={t("translations.sidebarSearch")}
-              value={query}
-              onChange={(event) =>
-                setQuery(readFieldValue(event.currentTarget as FieldElement))
-              }
-            ></s-search-field>
-            {sidebarEntries.length === 0 ? (
-              <s-text color="subdued">{t("translations.sidebarEmpty")}</s-text>
-            ) : (
-              <div className="translation-sidebar">
-                {sidebarEntries.map((entry) => {
-                  const title = richTextToPlainText(entry.title) || entry.title;
-                  const current = entry.id === selectedEntry.id;
-                  return (
-                    <s-clickable
-                      key={entry.id}
-                      href={workspacePath({ id: entry.id })}
-                      accessibilityLabel={title}
-                      padding="small"
-                      background={current ? "subdued" : "base"}
-                      borderRadius="base"
-                    >
-                      <s-stack gap="small-200">
-                        {current ? (
-                          <s-text type="strong">{title}</s-text>
-                        ) : (
-                          <s-text>{title}</s-text>
-                        )}
-                        <s-badge tone={statusTone(entry.status)}>
-                          {entry.status === "translated"
-                            ? t("contentManager.translated")
-                            : entry.status === "outdated"
-                              ? t("translations.outdated")
-                              : t("contentManager.untranslated")}
-                        </s-badge>
-                      </s-stack>
-                    </s-clickable>
-                  );
-                })}
-              </div>
-            )}
-          </s-stack>
-        </s-section>
+            </s-stack>
+          </s-section>
+        </div>
       </s-page>
     );
   }
