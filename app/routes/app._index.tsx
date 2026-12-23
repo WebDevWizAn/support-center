@@ -125,6 +125,15 @@ export default function Dashboard() {
             </s-stack>
           </s-section>
 
+          <s-section heading={t("nav.translations")}>
+            <s-stack gap="base">
+              <s-paragraph>{t("translations.dashboardBody")}</s-paragraph>
+              <s-button variant="primary" onClick={() => navigate("/app/translations")}>
+                {t("translations.open")}
+              </s-button>
+            </s-stack>
+          </s-section>
+
           <s-section heading={t("sites.title")}>
             <s-stack gap="base">
               <s-paragraph>{t("sites.dashboardBody")}</s-paragraph>

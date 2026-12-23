@@ -1035,42 +1035,18 @@ export default function ContentManager({
         </s-box>
       ) : null}
 
-      {contentLanguages.length > 0 ? (
-        <s-box paddingBlock="small">
-          <s-stack gap="small">
-            <s-select
-              label={t("contentManager.language")}
-              value={selectedLanguage?.code ?? "primary"}
-              onChange={(event) => {
-                const nextCode = readFieldValue(event.currentTarget as FieldElement);
-                const params = new URLSearchParams(searchParams);
-                if (!nextCode || nextCode === "primary") {
-                  params.delete("lang");
-                } else {
-                  params.set("lang", nextCode);
-                }
-                const search = params.toString();
-                navigate(search ? `${location.pathname}?${search}` : location.pathname);
-              }}
-            >
-              {contentLanguages.map((language) => (
-                <s-option key={language.code} value={language.code}>
-                  {language.label}
-                </s-option>
-              ))}
-            </s-select>
-            {translationError ? (
-              <s-banner tone="critical">{translationError}</s-banner>
-            ) : null}
-            {translating && selectedLanguage && !selectedLanguage.available ? (
-              <s-banner tone="warning">{t("contentManager.localeUnavailable")}</s-banner>
-            ) : null}
-            {translating && selectedLanguage?.available && !selectedLanguage.published ? (
-              <s-banner tone="warning">{t("contentManager.localeUnpublished")}</s-banner>
-            ) : null}
-          </s-stack>
-        </s-box>
-      ) : null}
+      <s-box paddingBlock="small">
+        <s-button
+          onClick={() => {
+            const params = new URLSearchParams();
+            params.set("type", contentKey);
+            if (presetProduct) params.set("product", presetProduct);
+            navigate(`/app/translations?${params.toString()}`);
+          }}
+        >
+          {t("translations.localize")}
+        </s-button>
+      </s-box>
 
       {isContentTab ? (
         <s-box paddingBlock="small">

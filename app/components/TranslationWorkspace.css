@@ -1,0 +1,40 @@
+.translation-editor {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.translation-editor__pane {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.translation-editor__pane--source {
+  background: #f6f6f7;
+}
+
+.translation-editor__preview {
+  min-height: 40px;
+  color: #303030;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.translation-editor__preview :is(p, ul, ol) {
+  margin: 0 0 8px;
+}
+
+.translation-resource-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 900px) {
+  .translation-editor {
+    grid-template-columns: 1fr;
+  }
+}

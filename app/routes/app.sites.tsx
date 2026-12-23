@@ -3,7 +3,7 @@ import type {
   HeadersFunction,
   LoaderFunctionArgs,
 } from "react-router";
-import { useFetcher, useLoaderData } from "react-router";
+import { useFetcher, useLoaderData, useNavigate } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticateContentShop } from "../utils/content-access.server";
 import {
@@ -70,6 +70,7 @@ export default function SitesPage() {
   const snapshot = fetcher.data?.snapshot ?? loaderData;
   const proxyReady = fetcher.data?.proxyReady ?? loaderData.proxyReady;
   const busy = fetcher.state !== "idle";
+  const navigate = useNavigate();
 
   return (
     <s-page heading={t("sites.title")} inlineSize="large">
@@ -123,6 +124,9 @@ export default function SitesPage() {
               total: snapshot.translations.de.total,
             })}
           </s-text>
+          <s-button variant="primary" onClick={() => navigate("/app/translations")}>
+            {t("translations.open")}
+          </s-button>
         </s-stack>
       </s-section>
 

@@ -2,7 +2,6 @@ import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
 } from "react-router";
-import { redirect } from "react-router";
 import { authenticate } from "../shopify.server";
 import { rejectReplicaWrite } from "./content-access.server";
 import { isContentShop } from "./sites.shared";
@@ -17,7 +16,6 @@ import {
   PRODUCT_FIELD_KEY,
   productAssociationValue,
 } from "./products.shared";
-import { mapCategoryTags } from "./category-tags.shared";
 import { getSessionLocale } from "../i18n/index.server";
 import { createTranslator } from "../i18n/translator";
 import {
@@ -29,10 +27,8 @@ import {
 } from "../utils/metaobjects.server";
 import { listStoreProducts } from "../utils/products.server";
 import {
-  applyFieldTranslations,
   buildContentLanguages,
   loadShopLocales,
-  loadTranslationsByResource,
   resolveSelectedLanguage,
   saveContentTranslation,
 } from "./translations.server";
@@ -49,7 +45,7 @@ export async function contentLoader(
   { request }: LoaderFunctionArgs,
   contentKey: ContentTypeKey,
 ) {
-  const { admin, session } = await authenticate.admin(request);
+  const { admin, session, redirect } = await authenticate.admin(request);
   if (!isContentShop(session.shop)) {
     throw redirect("/app");
   }
@@ -57,9 +53,19 @@ export async function contentLoader(
   const config = getLocalizedContentType(contentKey, locale);
   const url = new URL(request.url);
   const productHandle = url.searchParams.get("product") ?? "";
+  const requestedLang = url.searchParams.get("lang");
 
   if (contentKey !== "category" && !productHandle) {
     throw redirect("/app");
+  }
+
+  if (requestedLang && requestedLang !== "primary") {
+    const params = new URLSearchParams();
+    if (productHandle) params.set("product", productHandle);
+    params.set("type", contentKey);
+    throw redirect(
+      `/app/translations/${requestedLang}${params.toString() ? `?${params.toString()}` : ""}`,
+    );
   }
 
   const needCategories = contentKey !== "category";
@@ -67,28 +73,14 @@ export async function contentLoader(
     ? getLocalizedContentType("category", locale)
     : null;
 
-  let contentLanguages = buildContentLanguages([]);
-  let selectedLanguage = contentLanguages[0];
-  let translationError: string | null = null;
-
-  try {
-    const shopLocales = await loadShopLocales(admin);
-    contentLanguages = buildContentLanguages(shopLocales);
-    selectedLanguage = resolveSelectedLanguage(
-      url.searchParams.get("lang"),
-      contentLanguages,
-    );
-  } catch (error) {
-    translationError =
-      error instanceof Error ? error.message : "无法读取店铺语言。";
-  }
+  const contentLanguages = buildContentLanguages([]);
+  const selectedLanguage = contentLanguages[0];
+  const translationError: string | null = null;
 
   const loadEntries = async () => {
     if (productHandle && contentKey !== "category") {
       const [{ products, groups }, categories] = await Promise.all([
-        loadProductContent(admin, locale, {
-          mutate: selectedLanguage.primary,
-        }),
+        loadProductContent(admin, locale),
         categoryConfig ? listMetaobjects(admin, categoryConfig) : Promise.resolve([]),
       ]);
       const product = products.find((item) => item.handle === productHandle) ?? {
@@ -125,77 +117,7 @@ export async function contentLoader(
   };
 
   const loaded = await loadEntries();
-  let { entries, categories } = loaded;
-
-  if (!selectedLanguage.primary && selectedLanguage.available) {
-    try {
-      const defaultCategoryNames = new Map(
-        categories.map((entry) => [entry.id, entry.fields.name ?? ""]),
-      );
-      const translationEntries =
-        productHandle && contentKey !== "category"
-          ? entries.filter((entry) =>
-              entryIncludesProduct(
-                productAssociationValue(entry.fields),
-                loaded.products.find((item) => item.handle === productHandle) ?? {
-                  handle: productHandle,
-                  title: productHandle,
-                },
-              ),
-            )
-          : entries;
-      const resourceIds = new Set(
-        [...translationEntries, ...categories].map((entry) => entry.id),
-      );
-      const translations = await loadTranslationsByResource(
-        admin,
-        selectedLanguage.code,
-        resourceIds,
-      );
-      entries = applyFieldTranslations(
-        entries,
-        translations,
-        TRANSLATABLE_FIELD_KEYS[contentKey],
-        config.listField,
-      );
-      if (contentKey !== "category") {
-        categories = applyFieldTranslations(
-          categories,
-          translations,
-          TRANSLATABLE_FIELD_KEYS.category,
-          "name",
-        );
-        const translatedCategoryByDefault = new Map<string, string>();
-        for (const category of categories) {
-          const defaultName = defaultCategoryNames.get(category.id) ?? "";
-          const translatedName = category.fields.name ?? "";
-          if (defaultName && translatedName) {
-            translatedCategoryByDefault.set(defaultName, translatedName);
-          }
-        }
-        entries = entries.map((entry) => {
-          const translatedCategory = translations.get(entry.id)?.category;
-          if (translatedCategory) {
-            return entry;
-          }
-          const mapped = mapCategoryTags(
-            entry.fields.category ?? "",
-            translatedCategoryByDefault,
-          );
-          if (mapped === (entry.fields.category ?? "")) {
-            return entry;
-          }
-          return {
-            ...entry,
-            fields: { ...entry.fields, category: mapped },
-          };
-        });
-      }
-    } catch (error) {
-      translationError =
-        error instanceof Error ? error.message : "无法读取内容译文。";
-    }
-  }
+  const { entries, categories } = loaded;
 
   return {
     config,
@@ -214,8 +136,8 @@ export async function contentAction(
   { request }: ActionFunctionArgs,
   contentKey: ContentTypeKey,
 ) {
-  const { admin, session } = await authenticate.admin(request);
-  rejectReplicaWrite(session.shop);
+  const { admin, session, redirect } = await authenticate.admin(request);
+  rejectReplicaWrite(session.shop, redirect);
   const locale = getSessionLocale(session, request);
   const config = getLocalizedContentType(contentKey, locale);
   const t = createTranslator(locale);

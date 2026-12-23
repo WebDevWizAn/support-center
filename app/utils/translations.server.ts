@@ -23,7 +23,7 @@ const LANGUAGE_LABELS: Record<ContentLanguageBase, string> = {
   de: "Deutsch",
 };
 
-function languageBase(locale: string): string {
+export function languageBase(locale: string): string {
   return locale.toLowerCase().split("-")[0] ?? locale.toLowerCase();
 }
 
@@ -116,16 +116,21 @@ export function resolveSelectedLanguage(
 
 const TRANSLATION_BATCH_SIZE = 50;
 
-export async function loadTranslationsByResource(
+export interface ResourceTranslationRecord {
+  fields: Record<string, string>;
+  outdatedKeys: string[];
+}
+
+export async function loadTranslationRecords(
   admin: AdminApiContext,
   locale: string,
   resourceIds: Set<string>,
-): Promise<Map<string, Record<string, string>>> {
-  const translations = new Map<string, Record<string, string>>();
+): Promise<Map<string, ResourceTranslationRecord>> {
+  const translations = new Map<string, ResourceTranslationRecord>();
   const ids = [...resourceIds];
 
   for (const resourceId of ids) {
-    translations.set(resourceId, {});
+    translations.set(resourceId, { fields: {}, outdatedKeys: [] });
   }
 
   for (let index = 0; index < ids.length; index += TRANSLATION_BATCH_SIZE) {
@@ -143,6 +148,7 @@ export async function loadTranslationsByResource(
               translations(locale: $locale) {
                 key
                 value
+                outdated
               }
             }
           }
@@ -158,19 +164,42 @@ export async function loadTranslationsByResource(
     const json = await readGraphql(response);
     const nodes = (json.data?.translatableResourcesByIds?.nodes ?? []) as Array<{
       resourceId?: string;
-      translations?: Array<{ key?: string; value?: string | null }>;
+      translations?: Array<{
+        key?: string;
+        value?: string | null;
+        outdated?: boolean | null;
+      }>;
     }>;
 
     for (const resource of nodes) {
       if (!resource.resourceId) continue;
       const fields: Record<string, string> = {};
+      const outdatedKeys: string[] = [];
       for (const item of resource.translations ?? []) {
         if (item.key && item.value) {
           fields[item.key] = item.value;
         }
+        if (item.key && item.outdated) {
+          outdatedKeys.push(item.key);
+        }
       }
-      translations.set(resource.resourceId, fields);
+      translations.set(resource.resourceId, { fields, outdatedKeys });
     }
+  }
+
+  return translations;
+}
+
+export async function loadTranslationsByResource(
+  admin: AdminApiContext,
+  locale: string,
+  resourceIds: Set<string>,
+): Promise<Map<string, Record<string, string>>> {
+  const records = await loadTranslationRecords(admin, locale, resourceIds);
+  const translations = new Map<string, Record<string, string>>();
+
+  for (const [resourceId, record] of records) {
+    translations.set(resourceId, record.fields);
   }
 
   return translations;
