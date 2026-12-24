@@ -204,7 +204,7 @@ function translationMessages(
   return [
     {
       role: "system",
-      content: `You translate help-center content from ${languageName(sourceLocale)} to ${languageName(targetLocale)}. Translate every value, including titles. Keep brand and product names unchanged. Return only a JSON object with exactly these keys: ${keys.join(", ")}. Preserve HTML tags, attributes, URLs, and placeholders. Keep every [[HC_MEDIA_n]] placeholder exactly unchanged. Do not wrap the result in sourceLanguage, targetLanguage, or fields. Do not add commentary.`,
+      content: `You translate help-center content from ${languageName(sourceLocale)} to ${languageName(targetLocale)}. Translate every value, including titles. Keep brand and product names unchanged. Return only a JSON object with exactly these keys: ${keys.join(", ")}. Preserve HTML tags, attributes, URLs, and placeholders. Keep table, figure, thead, tbody, tr, th, and td structure unchanged and translate only the cell text. Keep every [[HC_MEDIA_n]] placeholder exactly unchanged. Do not wrap the result in sourceLanguage, targetLanguage, or fields. Do not add commentary.`,
     },
     {
       role: "user",

@@ -1,5 +1,6 @@
 import { mergeAttributes, Node } from "@tiptap/core";
 import { Image } from "@tiptap/extension-image";
+import { TableKit } from "@tiptap/extension-table";
 import { Youtube } from "@tiptap/extension-youtube";
 import { StarterKit } from "@tiptap/starter-kit";
 
@@ -118,6 +119,31 @@ function youtubeCoverUrl(src: string): string {
   return match ? `https://i.ytimg.com/vi/${match[1]}/hqdefault.jpg` : "";
 }
 
+const HtmlFigure = Node.create({
+  name: "htmlFigure",
+  group: "block",
+  content: "table",
+  defining: true,
+  addAttributes() {
+    return {
+      class: {
+        default: null,
+        parseHTML: (element) => element.getAttribute("class"),
+      },
+      style: {
+        default: null,
+        parseHTML: (element) => element.getAttribute("style"),
+      },
+    };
+  },
+  parseHTML() {
+    return [{ tag: "figure" }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["figure", mergeAttributes(HTMLAttributes), 0];
+  },
+});
+
 const YoutubeEmbed = Youtube.extend({
   atom: true,
   parseHTML() {
@@ -177,6 +203,10 @@ export function createRichTextExtensions() {
     }),
     SizedImage.configure({ allowBase64: true }),
     Video,
+    HtmlFigure,
+    TableKit.configure({
+      table: { resizable: false },
+    }),
     YoutubeEmbed.configure({
       controls: true,
       nocookie: true,

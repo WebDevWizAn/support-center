@@ -369,27 +369,40 @@ export default function TranslationWorkspace({
                   <s-heading>{defaultLanguage}</s-heading>
                   <s-stack gap="base">
                     {translatableFields.map((field) => {
-                      const preview = sourcePreview(field, selectedEntry.source[field.key] ?? "");
+                      const sourceValue = editorValue(
+                        field,
+                        selectedEntry.source[field.key] ?? "",
+                      );
                       const htmlField =
-                        field.inputType === "html" ||
-                        field.inputType === "richtext" ||
-                        field.inputType === "textarea";
+                        field.inputType === "html" || field.inputType === "richtext";
+                      if (htmlField) {
+                        return (
+                          <RichTextEditor
+                            key={`source-${selectedEntry.id}-${field.key}`}
+                            label={field.label}
+                            value={sourceValue}
+                            readOnly
+                            onChange={() => {}}
+                          />
+                        );
+                      }
+                      if (field.inputType === "textarea") {
+                        return (
+                          <s-text-area
+                            key={`source-${field.key}`}
+                            label={field.label}
+                            value={sourceValue}
+                            readOnly
+                          ></s-text-area>
+                        );
+                      }
                       return (
-                        <s-stack key={`source-${field.key}`} gap="small">
-                          <s-text color="subdued">{field.label}</s-text>
-                          {htmlField ? (
-                            <div
-                              className="translation-editor__preview"
-                              dangerouslySetInnerHTML={{
-                                __html: preview || t("translations.emptySource"),
-                              }}
-                            />
-                          ) : (
-                            <div className="translation-editor__preview">
-                              {preview || t("translations.emptySource")}
-                            </div>
-                          )}
-                        </s-stack>
+                        <s-text-field
+                          key={`source-${field.key}`}
+                          label={field.label}
+                          value={sourceValue}
+                          readOnly
+                        ></s-text-field>
                       );
                     })}
                   </s-stack>
@@ -403,7 +416,7 @@ export default function TranslationWorkspace({
                       if (htmlField) {
                         return (
                           <RichTextEditor
-                            key={`target-${field.key}`}
+                            key={`target-${selectedEntry.id}-${field.key}`}
                             label={field.label}
                             value={draft[field.key] ?? ""}
                             onChange={(value) =>

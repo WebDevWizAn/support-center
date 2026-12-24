@@ -265,6 +265,36 @@
   height: auto;
 }
 
+.rich-text-editor__surface .ProseMirror figure,
+.rich-text-editor__content figure {
+  max-width: 100%;
+  margin: 12px 0;
+  overflow: auto;
+}
+
+.rich-text-editor__surface .ProseMirror table,
+.rich-text-editor__content table {
+  width: 100%;
+  max-width: 100%;
+  border-collapse: collapse;
+  margin: 0;
+}
+
+.rich-text-editor__surface .ProseMirror th,
+.rich-text-editor__surface .ProseMirror td,
+.rich-text-editor__content th,
+.rich-text-editor__content td {
+  border: 1px solid rgb(204, 204, 204);
+  padding: 6px 8px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.rich-text-editor__surface .ProseMirror th,
+.rich-text-editor__content th {
+  font-weight: 650;
+}
+
 .rich-text-editor__content iframe {
   pointer-events: none;
 }

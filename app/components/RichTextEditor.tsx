@@ -150,7 +150,7 @@ function normalizeEditorHtml(html: string): string {
     .replace(/&nbsp;/gi, " ")
     .replace(/\u200B/g, "")
     .trim();
-  if (!text && !/<(img|video|iframe)\b/i.test(html)) return "";
+  if (!text && !/<(img|video|iframe|table)\b/i.test(html)) return "";
   return html;
 }
 
@@ -247,11 +247,13 @@ export default function RichTextEditor({
   value,
   onChange,
   required,
+  readOnly = false,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   required?: boolean;
+  readOnly?: boolean;
 }) {
   const { t } = useI18n();
   const onChangeRef = useRef(onChange);
@@ -286,6 +288,7 @@ export default function RichTextEditor({
   const editor = useEditor({
     extensions: createRichTextExtensions(),
     content: value || "",
+    editable: !readOnly,
     immediatelyRender: false,
     editorProps: {
       attributes: {
@@ -293,6 +296,7 @@ export default function RichTextEditor({
         "aria-label": label,
       },
       handlePaste: (_view, event) => {
+        if (readOnly) return false;
         const file = clipboardFile(event);
         if (file) {
           event.preventDefault();
@@ -323,7 +327,7 @@ export default function RichTextEditor({
         return false;
       },
       handleDrop: (_view, event, _slice, moved) => {
-        if (moved) return false;
+        if (readOnly || moved) return false;
         const file = event.dataTransfer?.files?.[0];
         if (!file) return false;
         if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) return false;
@@ -334,6 +338,7 @@ export default function RichTextEditor({
       },
     },
     onUpdate: ({ editor: current }) => {
+      if (readOnly) return;
       const normalized = normalizeEditorHtml(current.getHTML());
       if (normalized === normalizeEditorHtml(valueRef.current)) return;
       onChangeRef.current(normalized);
@@ -354,6 +359,11 @@ export default function RichTextEditor({
       link: current?.isActive("link") ?? false,
     }),
   });
+
+  useEffect(() => {
+    if (!editor) return;
+    editor.setEditable(!readOnly);
+  }, [editor, readOnly]);
 
   useEffect(() => {
     if (!editor) return;
@@ -383,6 +393,7 @@ export default function RichTextEditor({
   }, [widthEdit]);
 
   const publishHtml = (html: string) => {
+    if (readOnly) return;
     const normalized = normalizeEditorHtml(html);
     if (normalized !== normalizeEditorHtml(valueRef.current)) {
       onChangeRef.current(normalized);
@@ -440,12 +451,12 @@ export default function RichTextEditor({
   };
 
   const run = (command: (current: Editor) => void) => {
-    if (!editor) return;
+    if (!editor || readOnly) return;
     command(editor);
   };
 
   const openLink = () => {
-    if (!editor) return;
+    if (!editor || readOnly) return;
     setLinkUrl(String(editor.getAttributes("link").href ?? ""));
     setLinkOpen(true);
   };
@@ -518,6 +529,7 @@ export default function RichTextEditor({
   };
 
   const openPicker = (type: "image" | "video") => {
+    if (readOnly) return;
     rememberSelection();
     setPickerType(type);
     setPickerSearch("");
@@ -551,6 +563,7 @@ export default function RichTextEditor({
   };
 
   const openYoutube = () => {
+    if (readOnly) return;
     setYoutubeUrl("");
     setYoutubeInvalid(false);
     setYoutubeOpen(true);
@@ -568,7 +581,7 @@ export default function RichTextEditor({
   };
 
   const showHtml = () => {
-    if (!editor) return;
+    if (!editor || readOnly) return;
     setHtmlDraft(editor.getHTML());
     setIsHtmlMode(true);
   };
@@ -621,28 +634,28 @@ export default function RichTextEditor({
             label={t("contentManager.editorBold")}
             icon="text-bold"
             pressed={active.bold}
-            disabled={isHtmlMode}
+            disabled={readOnly || isHtmlMode}
             onPress={() => run((current) => current.chain().focus().toggleBold().run())}
           />
           <EditorTool
             label={t("contentManager.editorItalic")}
             icon="text-italic"
             pressed={active.italic}
-            disabled={isHtmlMode}
+            disabled={readOnly || isHtmlMode}
             onPress={() => run((current) => current.chain().focus().toggleItalic().run())}
           />
           <EditorTool
             label={t("contentManager.editorUnderline")}
             icon="text-underline"
             pressed={active.underline}
-            disabled={isHtmlMode}
+            disabled={readOnly || isHtmlMode}
             onPress={() => run((current) => current.chain().focus().toggleUnderline().run())}
           />
           <EditorTool
             label={t("contentManager.editorHeading")}
             icon="text-title"
             pressed={active.heading}
-            disabled={isHtmlMode}
+            disabled={readOnly || isHtmlMode}
             onPress={() =>
               run((current) => current.chain().focus().toggleHeading({ level: 3 }).run())
             }
@@ -650,39 +663,39 @@ export default function RichTextEditor({
           <EditorTool
             label={t("contentManager.editorParagraph")}
             icon="text"
-            disabled={isHtmlMode}
+            disabled={readOnly || isHtmlMode}
             onPress={() => run((current) => current.chain().focus().setParagraph().run())}
           />
           <EditorTool
             label={t("contentManager.editorList")}
             icon="list-bulleted"
             pressed={active.list}
-            disabled={isHtmlMode}
+            disabled={readOnly || isHtmlMode}
             onPress={() => run((current) => current.chain().focus().toggleBulletList().run())}
           />
           <EditorTool
             label={t("contentManager.editorLink")}
             icon="link"
             pressed={active.link}
-            disabled={isHtmlMode}
+            disabled={readOnly || isHtmlMode}
             onPress={openLink}
           />
           <EditorTool
             label={t("contentManager.editorImage")}
             icon="image"
-            disabled={isHtmlMode}
+            disabled={readOnly || isHtmlMode}
             onPress={() => openPicker("image")}
           />
           <EditorTool
             label={t("contentManager.editorVideo")}
             icon="video"
-            disabled={isHtmlMode}
+            disabled={readOnly || isHtmlMode}
             onPress={() => openPicker("video")}
           />
           <EditorTool
             label={t("contentManager.editorYoutube")}
             icon="youtube"
-            disabled={isHtmlMode}
+            disabled={readOnly || isHtmlMode}
             onPress={openYoutube}
           />
           <span className="rich-text-editor__toolbar-gap" />
@@ -690,6 +703,7 @@ export default function RichTextEditor({
             label={isHtmlMode ? t("contentManager.editorVisual") : t("contentManager.editorHtml")}
             icon="code"
             pressed={isHtmlMode}
+            disabled={readOnly}
             onPress={() => (isHtmlMode ? showVisual() : showHtml())}
           />
         </div>
@@ -720,6 +734,7 @@ export default function RichTextEditor({
               value={htmlDraft}
               rows={12}
               required={required}
+              readOnly={readOnly}
               placeholder={t("contentManager.editorHtmlPlaceholder")}
               onInput={(event) => {
                 const next = readFieldValue(event.currentTarget as FieldElement);
