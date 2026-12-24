@@ -137,6 +137,121 @@ export function importedImageKey(sourceUrl: string): string {
   return (hash >>> 0).toString(16).padStart(8, "0");
 }
 
+function htmlMediaPattern(): RegExp {
+  return /<img\b[^>]*\/?>|<iframe\b[^>]*>[\s\S]*?<\/iframe>|<video\b[^>]*>[\s\S]*?<\/video>|<video\b[^>]*\/?>/gi;
+}
+
+function htmlMediaPlaceholderPattern(): RegExp {
+  return /\[\[\s*HC_MEDIA_(\d+)\s*\]\]/gi;
+}
+
+function htmlMediaSrc(tag: string): string {
+  const match = tag.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+  return decodeHtmlUrl(match?.[1] ?? match?.[2] ?? match?.[3] ?? "");
+}
+
+export function extractHtmlMediaTags(html: string): string[] {
+  return [...html.matchAll(htmlMediaPattern())].map((match) => match[0] ?? "");
+}
+
+export function protectHtmlMedia(html: string): { html: string; media: string[] } {
+  const media: string[] = [];
+  const next = html.replace(htmlMediaPattern(), (tag) => {
+    const token = `[[HC_MEDIA_${media.length}]]`;
+    media.push(tag);
+    return token;
+  });
+  return { html: next, media };
+}
+
+export function restoreProtectedHtmlMedia(html: string, media: string[]): string {
+  if (media.length === 0) return html;
+  return html.replace(htmlMediaPlaceholderPattern(), (full, index) => {
+    const tag = media[Number(index)];
+    return tag ?? full;
+  });
+}
+
+function htmlAttr(tag: string, name: string): string {
+  const match = tag.match(
+    new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"),
+  );
+  return (match?.[1] ?? match?.[2] ?? match?.[3] ?? "").trim();
+}
+
+function htmlStyleWidth(tag: string): string {
+  const style = htmlAttr(tag, "style");
+  return style.match(/(?:^|;)\s*width\s*:\s*([^;]+)/i)?.[1]?.trim() ?? "";
+}
+
+function normalizeMediaSize(value: string): string {
+  return value.trim().replace(/px$/i, "").toLowerCase();
+}
+
+function mediaDisplayWidth(tag: string): string {
+  return htmlStyleWidth(tag) || htmlAttr(tag, "width");
+}
+
+function shouldRepairMediaFromSource(sourceTag: string, targetTag: string): boolean {
+  const sourceDisplay = mediaDisplayWidth(sourceTag);
+  if (!sourceDisplay) return false;
+
+  const targetDisplay = mediaDisplayWidth(targetTag);
+  if (!targetDisplay) return true;
+  if (normalizeMediaSize(targetDisplay) === normalizeMediaSize(sourceDisplay)) {
+    return false;
+  }
+
+  const sourceIntrinsic = htmlAttr(sourceTag, "width");
+  return Boolean(
+    sourceIntrinsic &&
+      normalizeMediaSize(targetDisplay) === normalizeMediaSize(sourceIntrinsic) &&
+      normalizeMediaSize(sourceDisplay) !== normalizeMediaSize(sourceIntrinsic),
+  );
+}
+
+function mapTranslatedMediaFromSource(
+  sourceHtml: string,
+  translatedHtml: string,
+  replaceTag: (sourceTag: string, targetTag: string) => string,
+): string {
+  const sourceMedia = extractHtmlMediaTags(sourceHtml);
+  if (sourceMedia.length === 0 || !translatedHtml) return translatedHtml;
+
+  const unused = [...sourceMedia];
+  return translatedHtml.replace(htmlMediaPattern(), (tag) => {
+    const src = htmlMediaSrc(tag);
+    if (!src) return tag;
+    const matchIndex = unused.findIndex((item) => htmlMediaSrc(item) === src);
+    if (matchIndex < 0) return tag;
+    const [matched] = unused.splice(matchIndex, 1);
+    return matched ? replaceTag(matched, tag) : tag;
+  });
+}
+
+export function restoreHtmlMediaFromSource(
+  sourceHtml: string,
+  translatedHtml: string,
+): string {
+  return mapTranslatedMediaFromSource(
+    sourceHtml,
+    translatedHtml,
+    (sourceTag) => sourceTag,
+  );
+}
+
+export function repairHtmlMediaSizingFromSource(
+  sourceHtml: string,
+  translatedHtml: string,
+): string {
+  return mapTranslatedMediaFromSource(
+    sourceHtml,
+    translatedHtml,
+    (sourceTag, targetTag) =>
+      shouldRepairMediaFromSource(sourceTag, targetTag) ? sourceTag : targetTag,
+  );
+}
+
 export function importedImageFilename(sourceUrl: string): string {
   const key = importedImageKey(sourceUrl);
   try {

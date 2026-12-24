@@ -15,6 +15,7 @@ import type {
   TranslationStatus,
   TranslationWorkspaceEntry,
 } from "../utils/translation-workspace.shared";
+import { repairHtmlMediaSizingFromSource } from "../utils/html-images.shared";
 import { isRichTextJson, richTextToHtml, richTextToPlainText } from "../utils/rich-text.shared";
 import { useI18n } from "../i18n/use-i18n";
 import RichTextEditor from "./RichTextEditor";
@@ -107,10 +108,14 @@ export default function TranslationWorkspace({
     }
     const next: Record<string, string> = {};
     for (const field of translatableFields) {
-      next[field.key] = editorValue(
+      const translated = editorValue(
         field,
         selectedEntry.translation[field.key] ?? "",
       );
+      const source = sourcePreview(field, selectedEntry.source[field.key] ?? "");
+      next[field.key] = translated
+        ? repairHtmlMediaSizingFromSource(source, translated)
+        : translated;
     }
     setDraft(next);
   }, [selectedEntry, contentKey]);
@@ -123,7 +128,14 @@ export default function TranslationWorkspace({
       for (const field of translatableFields) {
         const value = fetcher.data.translatedValues[field.key];
         if (typeof value === "string") {
-          next[field.key] = editorValue(field, value);
+          const translated = editorValue(field, value);
+          const source = sourcePreview(
+            field,
+            selectedEntry.source[field.key] ?? "",
+          );
+          next[field.key] = translated
+            ? repairHtmlMediaSizingFromSource(source, translated)
+            : translated;
         }
       }
       setDraft(next);

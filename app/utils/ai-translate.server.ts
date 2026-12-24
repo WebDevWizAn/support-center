@@ -5,6 +5,11 @@ import {
   type ContentTypeKey,
 } from "../models/content-types";
 import { mapCategoryTags, parseCategoryTags } from "./category-tags.shared";
+import {
+  protectHtmlMedia,
+  restoreHtmlMediaFromSource,
+  restoreProtectedHtmlMedia,
+} from "./html-images.shared";
 import { listMetaobjects } from "./metaobjects.server";
 import {
   isRichTextJson,
@@ -199,7 +204,7 @@ function translationMessages(
   return [
     {
       role: "system",
-      content: `You translate help-center content from ${languageName(sourceLocale)} to ${languageName(targetLocale)}. Translate every value, including titles. Keep brand and product names unchanged. Return only a JSON object with exactly these keys: ${keys.join(", ")}. Preserve HTML tags, attributes, URLs, and placeholders. Do not wrap the result in sourceLanguage, targetLanguage, or fields. Do not add commentary.`,
+      content: `You translate help-center content from ${languageName(sourceLocale)} to ${languageName(targetLocale)}. Translate every value, including titles. Keep brand and product names unchanged. Return only a JSON object with exactly these keys: ${keys.join(", ")}. Preserve HTML tags, attributes, URLs, and placeholders. Keep every [[HC_MEDIA_n]] placeholder exactly unchanged. Do not wrap the result in sourceLanguage, targetLanguage, or fields. Do not add commentary.`,
     },
     {
       role: "user",
@@ -393,10 +398,22 @@ export async function translateContentEntry(
     pending[key] = sourceForModel(source);
   }
 
-  const aiValues = await translateFields(sourceLocale, targetLocale, pending);
+  const mediaByKey: Record<string, string[]> = {};
+  const modelFields: Record<string, string> = {};
+  for (const [key, value] of Object.entries(pending)) {
+    const protectedMedia = protectHtmlMedia(value);
+    mediaByKey[key] = protectedMedia.media;
+    modelFields[key] = protectedMedia.html;
+  }
+
+  const aiValues = await translateFields(sourceLocale, targetLocale, modelFields);
   for (const key of Object.keys(pending)) {
-    const nextValue = (aiValues[key] ?? pending[key]).trim();
-    translated[key] = restoreTranslatedValue(originals[key] ?? "", nextValue);
+    const nextValue = (aiValues[key] ?? modelFields[key] ?? pending[key]).trim();
+    const restoredMedia = restoreHtmlMediaFromSource(
+      pending[key] ?? "",
+      restoreProtectedHtmlMedia(nextValue, mediaByKey[key] ?? []),
+    );
+    translated[key] = restoreTranslatedValue(originals[key] ?? "", restoredMedia);
   }
 
   if (contentKey !== "category" && translated.category && categoryMap.size > 0) {

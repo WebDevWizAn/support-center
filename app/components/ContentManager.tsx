@@ -22,6 +22,7 @@ import {
   parseCategoryTags,
   serializeCategoryTags,
 } from "../utils/category-tags.shared";
+import { restoreHtmlMediaFromSource } from "../utils/html-images.shared";
 import { isRichTextJson, richTextToHtml, richTextToPlainText } from "../utils/rich-text.shared";
 import { uploadFileToShopify } from "./rich-text/shopify-media";
 import { useI18n } from "../i18n/use-i18n";
@@ -89,11 +90,18 @@ function applyTranslatedFormValues(
     if (!(field.key in translated)) continue;
     const value = translated[field.key] ?? "";
     if (field.inputType === "richtext") {
-      next[field.key] = richTextToHtml(value);
+      next[field.key] = restoreHtmlMediaFromSource(
+        current[field.key] ?? "",
+        richTextToHtml(value),
+      );
     } else if (field.inputType === "textarea") {
       next[field.key] = multilineToEditorHtml(value);
     } else if (field.inputType === "html") {
-      next[field.key] = isRichTextJson(value) ? richTextToHtml(value) : value;
+      const translated = isRichTextJson(value) ? richTextToHtml(value) : value;
+      next[field.key] = restoreHtmlMediaFromSource(
+        current[field.key] ?? "",
+        translated,
+      );
     } else {
       next[field.key] = value;
     }

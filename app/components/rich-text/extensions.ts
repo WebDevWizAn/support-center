@@ -3,13 +3,26 @@ import { Image } from "@tiptap/extension-image";
 import { Youtube } from "@tiptap/extension-youtube";
 import { StarterKit } from "@tiptap/starter-kit";
 
+function mediaCssSize(width: unknown): string {
+  if (typeof width === "number" && Number.isFinite(width)) {
+    return `${width}px`;
+  }
+  if (typeof width !== "string") return "";
+  const trimmed = width.trim();
+  if (!trimmed) return "";
+  if (/^\d+(\.\d+)?$/.test(trimmed)) return `${trimmed}px`;
+  return trimmed;
+}
+
+function parseMediaWidth(element: HTMLElement): string | null {
+  const styleWidth = element.style?.width?.trim();
+  if (styleWidth) return styleWidth;
+  const attrWidth = element.getAttribute("width")?.trim();
+  return attrWidth || null;
+}
+
 function mediaStyle(width: unknown): string {
-  const size =
-    typeof width === "number"
-      ? `${width}px`
-      : typeof width === "string" && width
-        ? width
-        : "";
+  const size = mediaCssSize(width);
   return `${size ? `width: ${size};` : ""} max-width: 100%; height: auto; border-radius: 6px; display: block; margin: 12px 0;`;
 }
 
@@ -20,7 +33,7 @@ const SizedImage = Image.extend({
       ...this.parent?.(),
       width: {
         default: null,
-        parseHTML: (element) => element.getAttribute("width") || element.style.width || null,
+        parseHTML: (element) => parseMediaWidth(element),
       },
     };
   },
@@ -54,7 +67,7 @@ const Video = Node.create({
       src: { default: null },
       width: {
         default: null,
-        parseHTML: (element) => element.getAttribute("width") || element.style.width || null,
+        parseHTML: (element) => parseMediaWidth(element),
       },
     };
   },
@@ -116,7 +129,7 @@ const YoutubeEmbed = Youtube.extend({
           if (!(element instanceof HTMLElement)) return false;
           const src = element.getAttribute("src") ?? "";
           if (!/youtube\.com|youtube-nocookie\.com|youtu\.be/.test(src)) return false;
-          const width = element.getAttribute("width") || element.style.width || null;
+          const width = parseMediaWidth(element);
           return width ? { src, width } : { src };
         },
       },
