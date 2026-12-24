@@ -314,20 +314,23 @@ export default function TranslationWorkspace({
                         padding="small"
                         background={current ? "subdued" : "base"}
                         borderRadius="base"
+                        inlineSize="100%"
                       >
-                        <s-stack gap="small-200">
+                        <s-stack gap="small-200" alignItems="start">
                           {current ? (
                             <s-text type="strong">{title}</s-text>
                           ) : (
                             <s-text>{title}</s-text>
                           )}
-                          <s-badge tone={statusTone(entry.status)}>
-                            {entry.status === "translated"
-                              ? t("contentManager.translated")
-                              : entry.status === "outdated"
-                                ? t("translations.outdated")
-                                : t("contentManager.untranslated")}
-                          </s-badge>
+                          <s-stack direction="inline">
+                            <s-badge tone={statusTone(entry.status)}>
+                              {entry.status === "translated"
+                                ? t("contentManager.translated")
+                                : entry.status === "outdated"
+                                  ? t("translations.outdated")
+                                  : t("contentManager.untranslated")}
+                            </s-badge>
+                          </s-stack>
                         </s-stack>
                       </s-clickable>
                     );

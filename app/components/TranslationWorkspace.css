@@ -8,6 +8,7 @@
 .translation-workspace > s-section:first-child {
   position: sticky;
   top: 16px;
+  min-width: 0;
 }
 
 .translation-editor {
@@ -56,8 +57,36 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
   max-height: min(70vh, 720px);
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.translation-sidebar s-clickable {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.translation-sidebar s-stack {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.translation-sidebar s-text {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.translation-sidebar s-badge {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  max-width: 100%;
 }
 
 .translation-sidebar__item {
