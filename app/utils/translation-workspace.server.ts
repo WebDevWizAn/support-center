@@ -205,7 +205,21 @@ export async function translationWorkspaceLoader({
   );
 
   const selectedEntry =
-    workspaceEntries.find((entry) => entry.id === selectedId) ?? null;
+    workspaceEntries.find((entry) => entry.id === selectedId) ??
+    workspaceEntries[0] ??
+    null;
+
+  const tagOptions = categories
+    .filter((category) => category.fields.published === "true")
+    .map((category) => {
+      const source = category.fields.name?.trim() ?? "";
+      const translated = records.get(category.id)?.fields.name?.trim() ?? "";
+      return {
+        source,
+        translated: translated || source,
+      };
+    })
+    .filter((option) => option.source);
 
   return {
     locale,
@@ -219,6 +233,7 @@ export async function translationWorkspaceLoader({
     productTitle: product?.title ?? productHandle,
     entries: workspaceEntries,
     selectedEntry,
+    tagOptions,
     unpublished: selectedLanguage.available && !selectedLanguage.published,
   };
 }

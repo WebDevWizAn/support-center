@@ -18,6 +18,7 @@ import type {
 import { repairHtmlMediaSizingFromSource } from "../utils/html-images.shared";
 import { isRichTextJson, richTextToHtml, richTextToPlainText } from "../utils/rich-text.shared";
 import { useI18n } from "../i18n/use-i18n";
+import CategorySelectField from "./CategorySelectField";
 import RichTextEditor from "./RichTextEditor";
 import "./TranslationWorkspace.css";
 
@@ -60,6 +61,7 @@ export default function TranslationWorkspace({
   productTitle,
   entries,
   selectedEntry,
+  tagOptions,
   unpublished,
 }: {
   contentKey: ContentTypeKey;
@@ -72,6 +74,7 @@ export default function TranslationWorkspace({
   productTitle: string;
   entries: TranslationWorkspaceEntry[];
   selectedEntry: TranslationWorkspaceEntry | null;
+  tagOptions: Array<{ source: string; translated: string }>;
   unpublished: boolean;
 }) {
   const { t, locale } = useI18n();
@@ -270,12 +273,29 @@ export default function TranslationWorkspace({
         })}
         inlineSize="large"
       >
-        <s-link slot="breadcrumb-actions" href={workspacePath({ id: null })}>
-          {t("translations.backToList")}
+        <s-link slot="breadcrumb-actions" href="/app/translations">
+          {t("nav.translations")}
         </s-link>
         <div className="translation-workspace">
           <s-section heading={t("translations.sidebarHeading")}>
             <s-stack gap="base">
+              <s-select
+                label={t("contentManager.language")}
+                value={selectedLanguage.code}
+                onChange={(event) => {
+                  const next = readFieldValue(event.currentTarget as FieldElement);
+                  const params = new URLSearchParams(searchParams);
+                  params.delete("id");
+                  const search = params.toString();
+                  navigate(`/app/translations/${next}${search ? `?${search}` : ""}`);
+                }}
+              >
+                {languages.map((language) => (
+                  <s-option key={language.code} value={language.code}>
+                    {language.label}
+                  </s-option>
+                ))}
+              </s-select>
               <s-select
                 label={t("translations.columnResource")}
                 value={contentKey}
@@ -389,6 +409,19 @@ export default function TranslationWorkspace({
                           />
                         );
                       }
+                      if (field.inputType === "category") {
+                        return (
+                          <CategorySelectField
+                            key={`source-${selectedEntry.id}-${field.key}`}
+                            field={field}
+                            value={sourceValue}
+                            options={tagOptions.map((option) => option.source)}
+                            disabled
+                            popoverId={`category-multiselect-source-${selectedEntry.id}`}
+                            onChange={() => {}}
+                          />
+                        );
+                      }
                       if (field.inputType === "textarea") {
                         return (
                           <s-text-area
@@ -423,6 +456,20 @@ export default function TranslationWorkspace({
                             label={field.label}
                             value={draft[field.key] ?? ""}
                             onChange={(value) =>
+                              setDraft((current) => ({ ...current, [field.key]: value }))
+                            }
+                          />
+                        );
+                      }
+                      if (field.inputType === "category") {
+                        return (
+                          <CategorySelectField
+                            key={`target-${selectedEntry.id}-${field.key}`}
+                            field={field}
+                            value={draft[field.key] ?? ""}
+                            options={tagOptions.map((option) => option.translated)}
+                            popoverId={`category-multiselect-target-${selectedEntry.id}`}
+                            onChange={(_key, value) =>
                               setDraft((current) => ({ ...current, [field.key]: value }))
                             }
                           />

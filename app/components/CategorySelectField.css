@@ -1,0 +1,8 @@
+.category-multiselect {
+  width: 100%;
+}
+
+.category-multiselect s-button {
+  justify-content: space-between;
+  text-align: left;
+}

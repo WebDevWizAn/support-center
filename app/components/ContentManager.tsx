@@ -17,15 +17,12 @@ import {
   PRODUCT_FIELD_KEY,
   productAssociationValue,
 } from "../utils/products.shared";
-import {
-  formatCategoryTags,
-  parseCategoryTags,
-  serializeCategoryTags,
-} from "../utils/category-tags.shared";
+import { formatCategoryTags } from "../utils/category-tags.shared";
 import { restoreHtmlMediaFromSource } from "../utils/html-images.shared";
 import { isRichTextJson, richTextToHtml, richTextToPlainText } from "../utils/rich-text.shared";
 import { uploadFileToShopify } from "./rich-text/shopify-media";
 import { useI18n } from "../i18n/use-i18n";
+import CategorySelectField from "./CategorySelectField";
 import RichTextEditor from "./RichTextEditor";
 import "./ContentManager.css";
 
@@ -178,83 +175,6 @@ function getPublishedCategoryNames(categories: MetaobjectEntry[]): string[] {
     .filter((cat) => cat.fields.published === "true")
     .map((cat) => cat.fields.name)
     .filter(Boolean);
-}
-
-/** 标签下拉多选组件 */
-function CategorySelectField({
-  field,
-  value,
-  categories,
-  disabled,
-  onChange,
-}: {
-  field: FieldConfig;
-  value: string;
-  categories: MetaobjectEntry[];
-  disabled?: boolean;
-  onChange: (key: string, value: string) => void;
-}) {
-  const { t } = useI18n();
-  const popoverId = `category-multiselect-${field.key}`;
-  const selected = parseCategoryTags(value);
-  const categoryNames = getPublishedCategoryNames(categories);
-  const options = [
-    ...selected.filter((name) => !categoryNames.includes(name)),
-    ...categoryNames,
-  ];
-  const displayValue =
-    selected.length > 0
-      ? formatCategoryTags(value)
-      : t("common.selectCategoryPlaceholder");
-
-  return (
-    <div className="category-multiselect">
-      <s-stack gap="small-200">
-        <s-text>{field.label}</s-text>
-        <s-button
-          commandFor={popoverId}
-          variant="secondary"
-          icon="caret-down"
-          disabled={disabled}
-          inlineSize="fill"
-        >
-          {displayValue}
-        </s-button>
-        <s-popover id={popoverId} inlineSize="320px" maxBlockSize="240px">
-          <s-box padding="small">
-            {options.length === 0 ? (
-              <s-text tone="neutral">{t("common.categoriesHint")}</s-text>
-            ) : (
-              <s-choice-list
-                label={field.label}
-                labelAccessibilityVisibility="exclusive"
-                name={field.key}
-                multiple
-                values={selected}
-                disabled={disabled}
-                onChange={(event) => {
-                  const nextValues =
-                    (event.currentTarget as FieldElement).values ?? [];
-                  onChange(field.key, serializeCategoryTags(nextValues));
-                }}
-              >
-                {options.map((name) => (
-                  <s-choice key={name} value={name}>
-                    {name}
-                  </s-choice>
-                ))}
-              </s-choice-list>
-            )}
-          </s-box>
-        </s-popover>
-        <s-text tone="neutral">
-          {options.length === 0
-            ? t("common.categoriesHint")
-            : t("common.selectCategory")}
-        </s-text>
-      </s-stack>
-    </div>
-  );
 }
 
 function FileUploadField({
@@ -414,7 +334,7 @@ function ContentField({
       <CategorySelectField
         field={field}
         value={value}
-        categories={categories}
+        options={getPublishedCategoryNames(categories)}
         disabled={disabled}
         onChange={onChange}
       />
