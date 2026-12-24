@@ -30,51 +30,52 @@ export default function TranslationsIndexPage() {
           <s-paragraph>
             {t("translations.overviewIntro", { language: defaultLanguage })}
           </s-paragraph>
-          <div className="translation-resource-grid">
+          <div className="translation-language-grid">
             {languages.map((language) => (
-              <s-box
-                key={language.code}
-                padding="base"
-                background="subdued"
-                border="base"
-                borderRadius="base"
-              >
-                <s-stack gap="small">
-                  <s-heading>{language.label}</s-heading>
-                  <s-stack direction="inline" gap="small">
-                    <s-badge tone={language.available ? "success" : "warning"}>
-                      {language.available
-                        ? t("translations.languageEnabled")
-                        : t("translations.languageMissing")}
-                    </s-badge>
-                    {language.available ? (
-                      <s-badge tone={language.published ? "success" : "warning"}>
-                        {language.published
-                          ? t("translations.languagePublished")
-                          : t("translations.languageUnpublished")}
+              <div className="translation-language-card" key={language.code}>
+                <s-box
+                  padding="base"
+                  background="subdued"
+                  border="base"
+                  borderRadius="base"
+                >
+                  <s-stack gap="small">
+                    <s-heading>{language.label}</s-heading>
+                    <s-stack direction="inline" gap="small">
+                      <s-badge tone={language.available ? "success" : "warning"}>
+                        {language.available
+                          ? t("translations.languageEnabled")
+                          : t("translations.languageMissing")}
                       </s-badge>
-                    ) : null}
-                  </s-stack>
-                  <s-text>
-                    {t("translations.progress", {
-                      translated: language.translated,
-                      total: language.total,
-                    })}
-                  </s-text>
-                  {language.outdated > 0 ? (
-                    <s-text color="subdued">
-                      {t("translations.outdatedCount", { count: language.outdated })}
+                      {language.available ? (
+                        <s-badge tone={language.published ? "success" : "warning"}>
+                          {language.published
+                            ? t("translations.languagePublished")
+                            : t("translations.languageUnpublished")}
+                        </s-badge>
+                      ) : null}
+                    </s-stack>
+                    <s-text>
+                      {t("translations.progress", {
+                        translated: language.translated,
+                        total: language.total,
+                      })}
                     </s-text>
-                  ) : null}
-                  <s-button
-                    variant="primary"
-                    disabled={!language.available}
-                    onClick={() => navigate(languageHref(language.code))}
-                  >
-                    {t("translations.openLanguage")}
-                  </s-button>
-                </s-stack>
-              </s-box>
+                    {language.outdated > 0 ? (
+                      <s-text color="subdued">
+                        {t("translations.outdatedCount", { count: language.outdated })}
+                      </s-text>
+                    ) : null}
+                    <s-button
+                      variant="primary"
+                      disabled={!language.available}
+                      onClick={() => navigate(languageHref(language.code))}
+                    >
+                      {t("translations.openLanguage")}
+                    </s-button>
+                  </s-stack>
+                </s-box>
+              </div>
             ))}
           </div>
         </s-stack>

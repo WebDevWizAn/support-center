@@ -205,9 +205,7 @@ export async function translationWorkspaceLoader({
   );
 
   const selectedEntry =
-    workspaceEntries.find((entry) => entry.id === selectedId) ??
-    workspaceEntries[0] ??
-    null;
+    workspaceEntries.find((entry) => entry.id === selectedId) ?? null;
 
   const tagOptions = categories
     .filter((category) => category.fields.published === "true")

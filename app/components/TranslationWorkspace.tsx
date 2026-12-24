@@ -273,8 +273,8 @@ export default function TranslationWorkspace({
         })}
         inlineSize="large"
       >
-        <s-link slot="breadcrumb-actions" href="/app/translations">
-          {t("nav.translations")}
+        <s-link slot="breadcrumb-actions" href={workspacePath({ id: null })}>
+          {t("translations.backToList")}
         </s-link>
         <div className="translation-workspace">
           <s-section heading={t("translations.sidebarHeading")}>
