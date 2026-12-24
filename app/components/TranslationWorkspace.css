@@ -11,9 +11,13 @@
   min-width: 0;
 }
 
+.translation-workspace > s-section:last-child {
+  min-width: 0;
+}
+
 .translation-editor {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -91,24 +95,4 @@
 
 .translation-sidebar__item {
   display: block;
-}
-
-@media (max-width: 1100px) {
-  .translation-workspace {
-    grid-template-columns: 1fr;
-  }
-
-  .translation-workspace > s-section:first-child {
-    position: static;
-  }
-}
-
-@media (max-width: 900px) {
-  .translation-editor {
-    grid-template-columns: 1fr;
-  }
-
-  .translation-sidebar {
-    max-height: 280px;
-  }
 }
