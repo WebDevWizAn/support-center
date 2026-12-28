@@ -52,7 +52,10 @@ async function renderOnWorkers(
       signal: AbortSignal.timeout(streamTimeout + 1000),
       onError(error) {
         responseStatusCode = 500;
-        console.error(error);
+        console.error(
+          error instanceof Error ? error.message : error,
+          error,
+        );
       },
     },
   );
@@ -106,7 +109,10 @@ async function renderOnNode(
         },
         onError(error) {
           responseStatusCode = 500;
-          console.error(error);
+          console.error(
+            error instanceof Error ? error.message : error,
+            error,
+          );
         },
       },
     );

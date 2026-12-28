@@ -123,6 +123,7 @@ export default function ProductsPage() {
   const [form, setForm] = useState(emptyForm);
   const [editing, setEditing] = useState(false);
   const [selectedVariants, setSelectedVariants] = useState<string[]>([]);
+  const [importOpen, setImportOpen] = useState(false);
 
   const importedVariantIds = useMemo(
     () =>
@@ -161,6 +162,8 @@ export default function ProductsPage() {
       setForm(emptyForm());
       setEditing(false);
       setSelectedVariants([]);
+      setImportOpen(false);
+      shopify.modal.hide("shopify-import-modal");
     }
   }, [fetcher.data, shopify]);
 
@@ -405,6 +408,24 @@ export default function ProductsPage() {
       <s-section heading={t("productAdmin.importHeading")}>
         <s-stack gap="base">
           <s-paragraph>{t("productAdmin.importIntro")}</s-paragraph>
+          <s-button
+            variant="primary"
+            commandFor="shopify-import-modal"
+            command="--show"
+          >
+            {t("productAdmin.importOpen")}
+          </s-button>
+        </s-stack>
+      </s-section>
+
+      <s-modal
+        id="shopify-import-modal"
+        heading={t("productAdmin.importHeading")}
+        size="large-100"
+        onShow={() => setImportOpen(true)}
+        onHide={() => setImportOpen(false)}
+      >
+        <s-stack gap="base">
           <s-search-field
             label={t("productAdmin.importSearchLabel")}
             labelAccessibilityVisibility="exclusive"
@@ -421,7 +442,7 @@ export default function ProductsPage() {
               );
             }}
           ></s-search-field>
-          {visibleCatalog.length === 0 ? (
+          {!importOpen ? null : visibleCatalog.length === 0 ? (
             <s-text tone="neutral">{t("productAdmin.importEmpty")}</s-text>
           ) : (
             visibleCatalog.map((product) => {
@@ -486,22 +507,32 @@ export default function ProductsPage() {
               );
             })
           )}
-          <s-button
-            variant="primary"
-            disabled={busy || selectedVariants.length === 0}
-            onClick={() => {
-              const formData = new FormData();
-              formData.set("intent", "import");
-              formData.set("variantIds", JSON.stringify(selectedVariants));
-              fetcher.submit(formData, { method: "post" });
-            }}
-          >
-            {t("productAdmin.importSelected", {
-              count: selectedVariants.length,
-            })}
-          </s-button>
         </s-stack>
-      </s-section>
+        <s-button
+          slot="primary-action"
+          variant="primary"
+          disabled={busy || selectedVariants.length === 0}
+          loading={busy}
+          onClick={() => {
+            const formData = new FormData();
+            formData.set("intent", "import");
+            formData.set("variantIds", JSON.stringify(selectedVariants));
+            fetcher.submit(formData, { method: "post" });
+          }}
+        >
+          {t("productAdmin.importSelected", {
+            count: selectedVariants.length,
+          })}
+        </s-button>
+        <s-button
+          slot="secondary-actions"
+          variant="secondary"
+          commandFor="shopify-import-modal"
+          command="--hide"
+        >
+          {t("contentManager.cancel")}
+        </s-button>
+      </s-modal>
     </s-page>
   );
 }

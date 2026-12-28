@@ -69,20 +69,49 @@ export function toStoreProduct(node: GraphqlMetaobjectNode): StoreProduct {
   };
 }
 
+const SINGLE_LINE_LIMIT = 255;
+const MULTI_LINE_LIMIT = 50000;
+
+function clip(value: string, limit: number): string {
+  return value.length <= limit ? value : value.slice(0, limit);
+}
+
 function valuesFromInput(input: SupportProductInput): Record<string, string> {
+  const title = clip(input.title.trim(), SINGLE_LINE_LIMIT) || "Product";
   return {
-    title: input.title.trim(),
-    sku: (input.sku ?? "").trim(),
-    description: (input.description ?? "").trim(),
-    image_url: (input.imageUrl ?? "").trim(),
-    product_url: (input.productUrl ?? "").trim(),
-    shopify_product_id: (input.shopifyProductId ?? "").trim(),
-    shopify_variant_id: (input.shopifyVariantId ?? "").trim(),
-    shopify_handle: (input.shopifyHandle ?? "").trim(),
-    source: (input.source ?? "manual").trim() || "manual",
+    title,
+    sku: clip((input.sku ?? "").trim(), SINGLE_LINE_LIMIT),
+    description: clip((input.description ?? "").trim(), MULTI_LINE_LIMIT),
+    image_url: clip((input.imageUrl ?? "").trim(), SINGLE_LINE_LIMIT),
+    product_url: clip((input.productUrl ?? "").trim(), SINGLE_LINE_LIMIT),
+    shopify_product_id: clip((input.shopifyProductId ?? "").trim(), SINGLE_LINE_LIMIT),
+    shopify_variant_id: clip((input.shopifyVariantId ?? "").trim(), SINGLE_LINE_LIMIT),
+    shopify_handle: clip((input.shopifyHandle ?? "").trim(), SINGLE_LINE_LIMIT),
+    source: clip((input.source ?? "manual").trim() || "manual", SINGLE_LINE_LIMIT),
     sort_order: String(input.sortOrder ?? 0),
     published: input.published === false ? "false" : "true",
   };
+}
+
+function fieldsFromInput(
+  input: SupportProductInput,
+): Array<{ key: string; value: string }> {
+  return Object.entries(valuesFromInput(input)).map(([key, value]) => ({
+    key,
+    value,
+  }));
+}
+
+function graphqlErrorDetails(error: unknown): {
+  message: string;
+  body?: unknown;
+} {
+  if (error instanceof Error) {
+    const body =
+      "body" in error ? (error as Error & { body?: unknown }).body : undefined;
+    return { message: error.message, body };
+  }
+  return { message: String(error) };
 }
 
 async function readAdminJson(response: Response): Promise<{
@@ -254,34 +283,45 @@ export async function upsertSupportProduct(
   handle: string,
   input: SupportProductInput,
 ): Promise<StoreProduct> {
-  const response = await admin.graphql(
-    `#graphql
-      mutation SupportCenterUpsertSupportProduct(
-        $handle: MetaobjectHandleInput!
-        $values: JSON!
-      ) {
-        metaobjectUpsert(handle: $handle, values: $values) {
-          metaobject {
-            id
-            handle
-            fields {
-              key
-              value
+  let response: Response;
+  try {
+    response = await admin.graphql(
+      `#graphql
+        mutation SupportCenterUpsertSupportProduct(
+          $handle: MetaobjectHandleInput!
+          $metaobject: MetaobjectUpsertInput!
+        ) {
+          metaobjectUpsert(handle: $handle, metaobject: $metaobject) {
+            metaobject {
+              id
+              handle
+              fields {
+                key
+                value
+              }
+            }
+            userErrors {
+              field
+              message
             }
           }
-          userErrors {
-            field
-            message
-          }
-        }
-      }`,
-    {
-      variables: {
-        handle: { type: SUPPORT_PRODUCT_TYPE, handle },
-        values: valuesFromInput({ ...input, handle }),
+        }`,
+      {
+        variables: {
+          handle: { type: SUPPORT_PRODUCT_TYPE, handle },
+          metaobject: { fields: fieldsFromInput({ ...input, handle }) },
+        },
       },
-    },
-  );
+    );
+  } catch (error) {
+    const details = graphqlErrorDetails(error);
+    console.error(
+      "Support product upsert GraphQL failed",
+      details.message,
+      details.body,
+    );
+    throw error instanceof Error ? error : new Error(details.message);
+  }
   const json = await readAdminJson(response);
   throwGraphqlErrors(json, "support product upsert failed");
   const userErrors =

@@ -69,7 +69,7 @@ export async function backfillSupportProductHandles(
   admin: AdminApiContext,
   entries: MetaobjectEntry[],
   products: StoreProduct[],
-  limit = 250,
+  limit = 25,
 ): Promise<number> {
   let updated = 0;
 
@@ -132,11 +132,21 @@ export async function loadSupportProductsForContent(
     return products;
   }
 
-  products = await migrateLegacyAssociationsToSupportProducts(
-    admin,
-    products,
-    entries,
-  );
-  await backfillSupportProductHandles(admin, entries, products);
-  return listSupportProducts(admin);
+  try {
+    products = await migrateLegacyAssociationsToSupportProducts(
+      admin,
+      products,
+      entries,
+    );
+    await backfillSupportProductHandles(admin, entries, products);
+    return listSupportProducts(admin);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const body =
+      error instanceof Error && "body" in error
+        ? (error as Error & { body?: unknown }).body
+        : undefined;
+    console.error("Support product migration failed", message, body);
+    return products;
+  }
 }

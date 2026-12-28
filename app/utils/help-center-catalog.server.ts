@@ -162,9 +162,9 @@ async function syncHelpCenterCatalogMetaobject(
     `#graphql
       mutation SupportCenterUpsertHelpCenterCatalog(
         $handle: MetaobjectHandleInput!
-        $values: JSON!
+        $metaobject: MetaobjectUpsertInput!
       ) {
-        metaobjectUpsert(handle: $handle, values: $values) {
+        metaobjectUpsert(handle: $handle, metaobject: $metaobject) {
           metaobject {
             handle
           }
@@ -180,8 +180,8 @@ async function syncHelpCenterCatalogMetaobject(
           type: HELP_CENTER_CATALOG_METAOBJECT_TYPE,
           handle: HELP_CENTER_CATALOG_METAOBJECT_HANDLE,
         },
-        values: {
-          payload: nextValue,
+        metaobject: {
+          fields: [{ key: HELP_CENTER_CATALOG_PAYLOAD_FIELD, value: nextValue }],
         },
       },
     },
