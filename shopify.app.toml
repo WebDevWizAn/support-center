@@ -330,6 +330,62 @@ description = "Storefront product cards and content associations, including unpu
 name = "Payload"
 type = "json"
 
+[metaobjects.app.support_product]
+name = "Support Product"
+display_name_field = "title"
+description = "Help center products managed in the app, independent of the Shopify catalog"
+
+  capabilities.translatable = true
+
+  [metaobjects.app.support_product.access]
+  admin = "merchant_read_write"
+  storefront = "public_read"
+
+[metaobjects.app.support_product.fields.title]
+name = "Title"
+type = "single_line_text_field"
+required = true
+
+[metaobjects.app.support_product.fields.sku]
+name = "SKU"
+type = "single_line_text_field"
+
+[metaobjects.app.support_product.fields.description]
+name = "Description"
+type = "multi_line_text_field"
+
+[metaobjects.app.support_product.fields.image_url]
+name = "Image URL"
+type = "single_line_text_field"
+
+[metaobjects.app.support_product.fields.product_url]
+name = "Product URL"
+type = "single_line_text_field"
+
+[metaobjects.app.support_product.fields.shopify_product_id]
+name = "Shopify Product ID"
+type = "single_line_text_field"
+
+[metaobjects.app.support_product.fields.shopify_variant_id]
+name = "Shopify Variant ID"
+type = "single_line_text_field"
+
+[metaobjects.app.support_product.fields.shopify_handle]
+name = "Shopify Handle"
+type = "single_line_text_field"
+
+[metaobjects.app.support_product.fields.source]
+name = "Source"
+type = "single_line_text_field"
+
+[metaobjects.app.support_product.fields.sort_order]
+name = "Sort Order"
+type = "number_integer"
+
+[metaobjects.app.support_product.fields.published]
+name = "Published"
+type = "boolean"
+
 [webhooks]
 api_version = "2026-10"
 

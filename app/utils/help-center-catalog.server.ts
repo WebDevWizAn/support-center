@@ -21,6 +21,7 @@ export interface HelpCenterCatalogProduct {
   imageUrl: string;
   url: string;
   storefrontVisible: boolean;
+  shopifyHandle?: string;
 }
 
 export interface HelpCenterCatalogPayload {
@@ -35,8 +36,9 @@ function truncateDescription(value: string): string {
 }
 
 function isStorefrontVisible(product: StoreProduct): boolean {
+  if (product.published === false) return false;
   if (product.status && product.status !== "ACTIVE") return false;
-  return Boolean(product.onlineStoreUrl);
+  return true;
 }
 
 function catalogEntryKey(id: string): string {
@@ -73,8 +75,13 @@ export function buildHelpCenterCatalog(
       title: product.title,
       description: truncateDescription(product.description ?? ""),
       imageUrl: product.imageUrl ?? "",
-      url: product.onlineStoreUrl || `/products/${product.handle}`,
+      url:
+        product.onlineStoreUrl ||
+        (product.shopifyHandle
+          ? `/products/${product.shopifyHandle}`
+          : `/products/${product.handle}`),
       storefrontVisible: isStorefrontVisible(product),
+      shopifyHandle: product.shopifyHandle || product.handle,
     }))
     .sort((left, right) => left.title.localeCompare(right.title));
 }

@@ -12,7 +12,7 @@ import { getSessionLocale } from "../i18n/index.server";
 import { createTranslator } from "../i18n/translator";
 import { useI18n } from "../i18n/use-i18n";
 import ProductMappingField from "../components/ProductMappingField";
-import { listStoreProducts } from "../utils/products.server";
+import { listSupportProducts } from "../utils/support-products.server";
 import { loadProductContent } from "../utils/product-content.server";
 import { loadZendeskHelpCenter } from "../utils/zendesk.server";
 import {
@@ -60,7 +60,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     throw redirect("/app");
   }
   const locale = getSessionLocale(session, request);
-  const products = await listStoreProducts(admin);
+  const products = await listSupportProducts(admin);
 
   return {
     locale,
@@ -105,7 +105,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
 
     if (intent === "import") {
-      const products = await listStoreProducts(admin);
+      const products = await listSupportProducts(admin);
       const rawMap = String(formData.get("productMap") ?? "{}");
       const productMap = JSON.parse(rawMap) as Record<string, string>;
       const offset = Number(formData.get("offset") ?? "0");

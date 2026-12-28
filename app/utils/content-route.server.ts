@@ -25,7 +25,7 @@ import {
   updateMetaobject,
   updateSortOrders,
 } from "../utils/metaobjects.server";
-import { listStoreProducts } from "../utils/products.server";
+import { listSupportProducts } from "../utils/support-products.server";
 import {
   buildContentLanguages,
   loadShopLocales,
@@ -104,7 +104,7 @@ export async function contentLoader(
 
     const [entries, products, categories] = await Promise.all([
       listMetaobjects(admin, config),
-      listStoreProducts(admin),
+      listSupportProducts(admin),
       categoryConfig ? listMetaobjects(admin, categoryConfig) : Promise.resolve([]),
     ]);
 

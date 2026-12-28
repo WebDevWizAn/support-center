@@ -112,6 +112,9 @@ export default function Dashboard() {
               <s-text tone="neutral">
                 {t("dashboard.totalEntries", { count: totalEntries })}
               </s-text>
+              <s-button variant="primary" onClick={() => navigate("/app/products")}>
+                {t("productAdmin.open")}
+              </s-button>
               <ProductCardGrid products={productCards} />
             </s-stack>
           </s-section>

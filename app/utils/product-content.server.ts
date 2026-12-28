@@ -6,16 +6,13 @@ import {
   type ContentTypeKey,
 } from "../models/content-types";
 import { listMetaobjects, type MetaobjectEntry } from "./metaobjects.server";
-import {
-  backfillStorefrontProductHandles,
-  migrateLegacyProductAssociations,
-} from "./product-association.server";
 import { syncHelpCenterCatalog } from "./help-center-catalog.server";
-import { listStoreProducts, type StoreProduct } from "./products.server";
+import { loadSupportProductsForContent } from "./support-product-migration.server";
 import {
   entryIncludesProduct,
   productAssociationValue,
   type ProductCardData,
+  type StoreProduct,
 } from "./products.shared";
 
 export interface ContentGroup {
@@ -33,30 +30,27 @@ export async function loadProductContent(
   locale: Locale,
   options?: { mutate?: boolean },
 ): Promise<{ products: StoreProduct[]; groups: ContentGroup[] }> {
-  const [products, groups] = await Promise.all([
-    listStoreProducts(admin),
-    Promise.all(
-      DASHBOARD_CONTENT_TYPE_KEYS.map(async (key) => {
-        const config = getLocalizedContentType(key, locale);
-        const entries = await listMetaobjects(admin, config);
+  const groups = await Promise.all(
+    DASHBOARD_CONTENT_TYPE_KEYS.map(async (key) => {
+      const config = getLocalizedContentType(key, locale);
+      const entries = await listMetaobjects(admin, config);
 
-        return {
-          key,
-          heading: config.heading,
-          description: config.description,
-          singularName: config.singularName,
-          routePath: config.routePath,
-          listField: config.listField,
-          entries,
-        };
-      }),
-    ),
-  ]);
+      return {
+        key,
+        heading: config.heading,
+        description: config.description,
+        singularName: config.singularName,
+        routePath: config.routePath,
+        listField: config.listField,
+        entries,
+      };
+    }),
+  );
+
+  const entries = groups.flatMap((group) => group.entries);
+  const products = await loadSupportProductsForContent(admin, entries, options);
 
   if (options?.mutate !== false) {
-    const entries = groups.flatMap((group) => group.entries);
-    await migrateLegacyProductAssociations(admin, products, entries);
-    await backfillStorefrontProductHandles(admin, entries, products);
     try {
       await syncHelpCenterCatalog(admin, products, groups);
     } catch {

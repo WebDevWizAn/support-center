@@ -1,5 +1,9 @@
 import type { AdminApiContext } from "@shopify/shopify-app-react-router/server";
-import type { StoreProduct } from "./products.shared";
+import type {
+  ShopifyCatalogProduct,
+  ShopifyCatalogVariant,
+  StoreProduct,
+} from "./products.shared";
 
 export type { StoreProduct } from "./products.shared";
 export {
@@ -16,20 +20,50 @@ interface ProductNode {
   status?: string | null;
   onlineStoreUrl?: string | null;
   featuredImage?: { url?: string | null } | null;
+  variants?: {
+    nodes?: Array<{
+      id?: string | null;
+      title?: string | null;
+      sku?: string | null;
+      image?: { url?: string | null } | null;
+    } | null> | null;
+  } | null;
 }
 
-export async function listStoreProducts(
+function toCatalogProduct(node: ProductNode): ShopifyCatalogProduct {
+  const variants: ShopifyCatalogVariant[] = (node.variants?.nodes ?? [])
+    .filter((variant): variant is NonNullable<typeof variant> => Boolean(variant?.id))
+    .map((variant) => ({
+      id: variant.id ?? "",
+      title: variant.title ?? "",
+      sku: variant.sku ?? "",
+      imageUrl: variant.image?.url ?? node.featuredImage?.url ?? "",
+    }));
+
+  return {
+    id: node.id,
+    title: node.title,
+    handle: node.handle,
+    description: node.description ?? "",
+    status: node.status ?? "",
+    onlineStoreUrl: node.onlineStoreUrl ?? "",
+    imageUrl: node.featuredImage?.url ?? "",
+    variants,
+  };
+}
+
+export async function listShopifyCatalog(
   admin: AdminApiContext,
-): Promise<StoreProduct[]> {
-  const products: StoreProduct[] = [];
+): Promise<ShopifyCatalogProduct[]> {
+  const products: ShopifyCatalogProduct[] = [];
   let cursor: string | null = null;
 
-  for (let page = 0; page < 10; page += 1) {
+  for (let page = 0; page < 20; page += 1) {
     const variables: { cursor: string | null } = { cursor };
     const response = await admin.graphql(
       `#graphql
-        query SupportCenterStoreProducts($cursor: String) {
-          products(first: 100, after: $cursor, sortKey: TITLE) {
+        query SupportCenterShopifyCatalog($cursor: String) {
+          products(first: 50, after: $cursor, sortKey: TITLE) {
             pageInfo {
               hasNextPage
               endCursor
@@ -43,6 +77,16 @@ export async function listStoreProducts(
               onlineStoreUrl
               featuredImage {
                 url
+              }
+              variants(first: 100) {
+                nodes {
+                  id
+                  title
+                  sku
+                  image {
+                    url
+                  }
+                }
               }
             }
           }
@@ -62,15 +106,7 @@ export async function listStoreProducts(
     const nodes = (connection?.nodes ?? []) as ProductNode[];
 
     for (const node of nodes) {
-      products.push({
-        id: node.id,
-        title: node.title,
-        handle: node.handle,
-        imageUrl: node.featuredImage?.url ?? "",
-        description: node.description ?? "",
-        status: node.status ?? "",
-        onlineStoreUrl: node.onlineStoreUrl ?? "",
-      });
+      products.push(toCatalogProduct(node));
     }
 
     if (!connection?.pageInfo?.hasNextPage || !connection.pageInfo.endCursor) {
@@ -81,4 +117,22 @@ export async function listStoreProducts(
   }
 
   return products;
+}
+
+export async function listStoreProducts(
+  admin: AdminApiContext,
+): Promise<StoreProduct[]> {
+  const catalog = await listShopifyCatalog(admin);
+  return catalog.map((product) => ({
+    id: product.id,
+    title: product.title,
+    handle: product.handle,
+    imageUrl: product.imageUrl,
+    description: product.description,
+    status: product.status,
+    onlineStoreUrl: product.onlineStoreUrl,
+    shopifyProductId: product.id,
+    shopifyHandle: product.handle,
+    source: "shopify",
+  }));
 }

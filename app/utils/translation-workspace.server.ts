@@ -12,7 +12,8 @@ import {
 import { getSessionLocale } from "../i18n/index.server";
 import { createTranslator } from "../i18n/translator";
 import { listMetaobjects, type MetaobjectEntry } from "./metaobjects.server";
-import { listStoreProducts, type StoreProduct } from "./products.server";
+import { listSupportProducts } from "./support-products.server";
+import type { StoreProduct } from "./products.shared";
 import {
   entryIncludesProduct,
   productAssociationValue,
@@ -168,7 +169,7 @@ export async function translationWorkspaceLoader({
       : listMetaobjects(admin, categoryConfig),
     contentKey === "category"
       ? Promise.resolve([] as StoreProduct[])
-      : listStoreProducts(admin),
+      : listSupportProducts(admin),
   ]);
 
   const product = products.find((item) => item.handle === productHandle);

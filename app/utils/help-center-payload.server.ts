@@ -13,7 +13,8 @@ import {
   type HelpCenterCatalogProduct,
 } from "./help-center-catalog.server";
 import { listMetaobjects, type MetaobjectEntry } from "./metaobjects.server";
-import { listStoreProducts, type StoreProduct } from "./products.server";
+import { listSupportProducts } from "./support-products.server";
+import type { StoreProduct } from "./products.shared";
 import { resolveStorefrontProductHandles } from "./products.shared";
 import { richTextToHtml, richTextToPlainText } from "./rich-text.shared";
 import type { SiteLanguage } from "./sites.shared";
@@ -179,7 +180,9 @@ function toStorefrontProducts(
         title: item.title,
         description: item.description ?? "",
         imageUrl: item.imageUrl ?? "",
-        url: rewriteUrls ? replicaProductUrl(item.handle) : item.url || replicaProductUrl(item.handle),
+        url: rewriteUrls
+          ? replicaProductUrl(item.shopifyHandle || item.handle)
+          : item.url || replicaProductUrl(item.shopifyHandle || item.handle),
       }));
   }
 
@@ -189,8 +192,9 @@ function toStorefrontProducts(
     description: (product.description ?? "").replace(/\s+/g, " ").trim().slice(0, 220),
     imageUrl: product.imageUrl ?? "",
     url: rewriteUrls
-      ? replicaProductUrl(product.handle)
-      : product.onlineStoreUrl || replicaProductUrl(product.handle),
+      ? replicaProductUrl(product.shopifyHandle || product.handle)
+      : product.onlineStoreUrl ||
+        replicaProductUrl(product.shopifyHandle || product.handle),
   }));
 }
 
@@ -405,7 +409,7 @@ export async function buildHelpCenterStorefrontPayload(
 ): Promise<HelpCenterStorefrontPayload> {
   const rewriteProductUrls = Boolean(options?.rewriteProductUrls);
   const [products, catalog, categories, ...groupEntries] = await Promise.all([
-    listStoreProducts(admin),
+    listSupportProducts(admin),
     loadCatalogPayload(admin),
     listMetaobjects(admin, getLocalizedContentType("category", "en")),
     ...DASHBOARD_CONTENT_TYPE_KEYS.map((key) =>

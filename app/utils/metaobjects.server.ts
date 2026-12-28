@@ -3,9 +3,8 @@ import type { Translator } from "../i18n/types";
 import type { ContentTypeConfig } from "../models/content-types";
 import { slugifyHandle } from "../models/content-types";
 import { toRichTextFieldValue } from "./rich-text.shared";
-import { listStoreProducts } from "./products.server";
+import { listSupportProducts } from "./support-products.server";
 import {
-  encodeProductReferenceValue,
   formatProductHandles,
   isProductGid,
   LEGACY_PRODUCT_FIELD_KEY,
@@ -135,9 +134,8 @@ async function encodeWritableFields(
   }
 
   const source = productsField?.value || legacyField?.value || "";
-  const products = await listStoreProducts(admin);
+  const products = await listSupportProducts(admin);
   const resolved = resolveProductTokens(source, products);
-  const encoded = encodeProductReferenceValue(source, products);
   const handles = formatProductHandles([
     ...resolved.products.map((product) => product.handle),
     ...resolved.unmatched,
@@ -149,7 +147,7 @@ async function encodeWritableFields(
         field.key !== PRODUCT_FIELD_KEY &&
         field.key !== LEGACY_PRODUCT_FIELD_KEY,
     ),
-    { key: PRODUCT_FIELD_KEY, value: encoded },
+    { key: PRODUCT_FIELD_KEY, value: "[]" },
     { key: LEGACY_PRODUCT_FIELD_KEY, value: handles },
   ];
 }

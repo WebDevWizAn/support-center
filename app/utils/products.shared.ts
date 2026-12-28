@@ -6,6 +6,30 @@ export interface StoreProduct {
   description?: string;
   status?: string;
   onlineStoreUrl?: string;
+  sku?: string;
+  shopifyProductId?: string;
+  shopifyVariantId?: string;
+  shopifyHandle?: string;
+  source?: string;
+  published?: boolean;
+}
+
+export interface ShopifyCatalogVariant {
+  id: string;
+  title: string;
+  sku: string;
+  imageUrl: string;
+}
+
+export interface ShopifyCatalogProduct {
+  id: string;
+  title: string;
+  handle: string;
+  description: string;
+  status: string;
+  onlineStoreUrl: string;
+  imageUrl: string;
+  variants: ShopifyCatalogVariant[];
 }
 
 export interface ProductCardData {
@@ -22,18 +46,33 @@ export function getProductNumericId(id: string): string {
 }
 
 export function productMatchesSearch(
-  product: Pick<StoreProduct, "id" | "title" | "handle">,
+  product: Pick<StoreProduct, "id" | "title" | "handle"> & {
+    sku?: string;
+    shopifyHandle?: string;
+    shopifyProductId?: string;
+    shopifyVariantId?: string;
+  },
   query: string,
 ): boolean {
   const needle = query.trim().toLowerCase();
   if (!needle) return true;
 
   const numericId = getProductNumericId(product.id).toLowerCase();
+  const shopifyProductNumeric = product.shopifyProductId
+    ? getProductNumericId(product.shopifyProductId).toLowerCase()
+    : "";
+  const shopifyVariantNumeric = product.shopifyVariantId
+    ? getProductNumericId(product.shopifyVariantId).toLowerCase()
+    : "";
   return (
     product.title.toLowerCase().includes(needle) ||
     product.handle.toLowerCase().includes(needle) ||
     product.id.toLowerCase().includes(needle) ||
-    numericId.includes(needle)
+    numericId.includes(needle) ||
+    (product.sku ?? "").toLowerCase().includes(needle) ||
+    (product.shopifyHandle ?? "").toLowerCase().includes(needle) ||
+    shopifyProductNumeric.includes(needle) ||
+    shopifyVariantNumeric.includes(needle)
   );
 }
 
@@ -111,6 +150,44 @@ export function findProductByToken(
     (product) => product.handle.toLowerCase() === lower,
   );
   if (byHandle) return byHandle;
+
+  const shopifyHandleMatches = products.filter(
+    (product) => (product.shopifyHandle ?? "").toLowerCase() === lower,
+  );
+  if (shopifyHandleMatches.length === 1) return shopifyHandleMatches[0];
+  const shopifyHandleExact = shopifyHandleMatches.find(
+    (product) => product.handle.toLowerCase() === lower,
+  );
+  if (shopifyHandleExact) return shopifyHandleExact;
+
+  const bySku = products.filter(
+    (product) => (product.sku ?? "").trim().toLowerCase() === lower,
+  );
+  if (bySku.length === 1) return bySku[0];
+
+  const variantMatches = products.filter((product) => {
+    const variantId = (product.shopifyVariantId ?? "").toLowerCase();
+    return (
+      variantId === lower ||
+      (product.shopifyVariantId &&
+        getProductNumericId(product.shopifyVariantId).toLowerCase() === numericId)
+    );
+  });
+  if (variantMatches.length === 1) return variantMatches[0];
+
+  const productIdMatches = products.filter((product) => {
+    const productId = (product.shopifyProductId ?? "").toLowerCase();
+    return (
+      productId === lower ||
+      (product.shopifyProductId &&
+        getProductNumericId(product.shopifyProductId).toLowerCase() === numericId)
+    );
+  });
+  if (productIdMatches.length === 1) return productIdMatches[0];
+  const productLevelMatch = productIdMatches.find(
+    (product) => !product.shopifyVariantId,
+  );
+  if (productLevelMatch) return productLevelMatch;
 
   const titleMatches = products.filter(
     (product) => product.title.trim().toLowerCase() === lower,
@@ -221,7 +298,13 @@ export function getSelectedProductLabels(
 
 export function entryIncludesProduct(
   value: string,
-  product: Pick<StoreProduct, "handle" | "title"> & { id?: string },
+  product: Pick<StoreProduct, "handle" | "title"> & {
+    id?: string;
+    sku?: string;
+    shopifyHandle?: string;
+    shopifyProductId?: string;
+    shopifyVariantId?: string;
+  },
 ): boolean {
   const tokens = parseProductTokens(value).map((token) => token.toLowerCase());
   if (tokens.length === 0) return false;
@@ -230,6 +313,16 @@ export function entryIncludesProduct(
   const title = product.title.trim().toLowerCase();
   const id = product.id?.toLowerCase() ?? "";
   const numericId = product.id ? getProductNumericId(product.id).toLowerCase() : "";
+  const sku = product.sku?.trim().toLowerCase() ?? "";
+  const shopifyHandle = product.shopifyHandle?.toLowerCase() ?? "";
+  const shopifyProductId = product.shopifyProductId?.toLowerCase() ?? "";
+  const shopifyVariantId = product.shopifyVariantId?.toLowerCase() ?? "";
+  const shopifyProductNumeric = product.shopifyProductId
+    ? getProductNumericId(product.shopifyProductId).toLowerCase()
+    : "";
+  const shopifyVariantNumeric = product.shopifyVariantId
+    ? getProductNumericId(product.shopifyVariantId).toLowerCase()
+    : "";
 
   return tokens.some(
     (token) =>
@@ -237,7 +330,15 @@ export function entryIncludesProduct(
       token === title ||
       (id !== "" && token === id) ||
       (numericId !== "" && token === numericId) ||
-      (numericId !== "" && getProductNumericId(token).toLowerCase() === numericId),
+      (numericId !== "" && getProductNumericId(token).toLowerCase() === numericId) ||
+      (sku !== "" && token === sku) ||
+      (shopifyHandle !== "" && token === shopifyHandle) ||
+      (shopifyProductId !== "" && token === shopifyProductId) ||
+      (shopifyVariantId !== "" && token === shopifyVariantId) ||
+      (shopifyProductNumeric !== "" &&
+        getProductNumericId(token).toLowerCase() === shopifyProductNumeric) ||
+      (shopifyVariantNumeric !== "" &&
+        getProductNumericId(token).toLowerCase() === shopifyVariantNumeric),
   );
 }
 
