@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
@@ -14,7 +14,6 @@ import { useI18n } from "../i18n/use-i18n";
 import { listShopifyCatalog } from "../utils/products.server";
 import {
   productMatchesSearch,
-  type ShopifyCatalogProduct,
   type StoreProduct,
 } from "../utils/products.shared";
 import { productContentPath } from "../utils/product-content.shared";
@@ -38,12 +37,9 @@ function readFieldValue(element: FieldElement | null): string {
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticateContentShop(request);
   const locale = getSessionLocale(session, request);
-  const [{ products }, catalog] = await Promise.all([
-    loadProductContent(admin, locale),
-    listShopifyCatalog(admin),
-  ]);
+  const { products } = await loadProductContent(admin, locale);
 
-  return { products, catalog, locale };
+  return { products, locale };
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
@@ -76,8 +72,23 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       const variantIds = JSON.parse(
         String(formData.get("variantIds") ?? "[]"),
       ) as string[];
+      const productIds = JSON.parse(
+        String(formData.get("productIds") ?? "[]"),
+      ) as string[];
       const catalog = await listShopifyCatalog(admin);
-      const result = await importShopifyVariants(admin, catalog, variantIds);
+      const selected = new Set(variantIds.filter(Boolean));
+      const selectedProducts = new Set(productIds.filter(Boolean));
+      for (const product of catalog) {
+        if (!selectedProducts.has(product.id)) continue;
+        const hasSelectedVariant = product.variants.some((variant) =>
+          selected.has(variant.id),
+        );
+        if (hasSelectedVariant) continue;
+        for (const variant of product.variants) {
+          selected.add(variant.id);
+        }
+      }
+      const result = await importShopifyVariants(admin, catalog, [...selected]);
       await loadProductContent(admin, locale);
       return {
         ok: true,
@@ -112,46 +123,20 @@ function emptyForm() {
 }
 
 export default function ProductsPage() {
-  const { products, catalog } = useLoaderData<typeof loader>();
+  const { products } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<typeof action>();
   const { t } = useI18n();
   const shopify = useAppBridge();
   const navigate = useNavigate();
   const busy = fetcher.state !== "idle";
   const [query, setQuery] = useState("");
-  const [catalogQuery, setCatalogQuery] = useState("");
   const [form, setForm] = useState(emptyForm);
   const [editing, setEditing] = useState(false);
-  const [selectedVariants, setSelectedVariants] = useState<string[]>([]);
-  const [importOpen, setImportOpen] = useState(false);
-
-  const importedVariantIds = useMemo(
-    () =>
-      new Set(
-        products
-          .map((product) => product.shopifyVariantId ?? "")
-          .filter(Boolean),
-      ),
-    [products],
-  );
+  const [picking, setPicking] = useState(false);
 
   const visibleProducts = products.filter((product) =>
     productMatchesSearch(product, query),
   );
-
-  const visibleCatalog = catalog.filter((product) => {
-    const needle = catalogQuery.trim().toLowerCase();
-    if (!needle) return true;
-    return (
-      product.title.toLowerCase().includes(needle) ||
-      product.handle.toLowerCase().includes(needle) ||
-      product.variants.some(
-        (variant) =>
-          variant.title.toLowerCase().includes(needle) ||
-          variant.sku.toLowerCase().includes(needle),
-      )
-    );
-  });
 
   useEffect(() => {
     if (!fetcher.data?.message) return;
@@ -161,9 +146,6 @@ export default function ProductsPage() {
     if (fetcher.data.ok) {
       setForm(emptyForm());
       setEditing(false);
-      setSelectedVariants([]);
-      setImportOpen(false);
-      shopify.modal.hide("shopify-import-modal");
     }
   }, [fetcher.data, shopify]);
 
@@ -195,24 +177,38 @@ export default function ProductsPage() {
     fetcher.submit(formData, { method: "post" });
   };
 
-  const toggleVariant = (variantId: string, checked: boolean) => {
-    setSelectedVariants((current) => {
-      if (checked) return [...new Set([...current, variantId])];
-      return current.filter((id) => id !== variantId);
-    });
-  };
+  const openShopifyPicker = async () => {
+    if (busy || picking) return;
+    setPicking(true);
+    try {
+      const selected = await shopify.resourcePicker({
+        type: "product",
+        action: "add",
+        multiple: true,
+        filter: { variants: true },
+      });
+      if (!selected) return;
 
-  const toggleProductVariants = (
-    product: ShopifyCatalogProduct,
-    checked: boolean,
-  ) => {
-    const ids = product.variants
-      .map((variant) => variant.id)
-      .filter((id) => !importedVariantIds.has(id));
-    setSelectedVariants((current) => {
-      if (checked) return [...new Set([...current, ...ids])];
-      return current.filter((id) => !ids.includes(id));
-    });
+      const productIds = selected
+        .map((product) => product.id)
+        .filter((id): id is string => Boolean(id));
+      const variantIds = selected.flatMap((product) =>
+        (product.variants ?? [])
+          .map((variant) => variant.id)
+          .filter((id): id is string => Boolean(id)),
+      );
+      if (productIds.length === 0 && variantIds.length === 0) return;
+
+      const formData = new FormData();
+      formData.set("intent", "import");
+      formData.set("variantIds", JSON.stringify(variantIds));
+      formData.set("productIds", JSON.stringify(productIds));
+      fetcher.submit(formData, { method: "post" });
+    } catch {
+      shopify.toast.show(t("common.productPickerError"), { isError: true });
+    } finally {
+      setPicking(false);
+    }
   };
 
   return (
@@ -410,129 +406,16 @@ export default function ProductsPage() {
           <s-paragraph>{t("productAdmin.importIntro")}</s-paragraph>
           <s-button
             variant="primary"
-            commandFor="shopify-import-modal"
-            command="--show"
+            disabled={busy || picking}
+            loading={busy || picking}
+            onClick={() => {
+              void openShopifyPicker();
+            }}
           >
             {t("productAdmin.importOpen")}
           </s-button>
         </s-stack>
       </s-section>
-
-      <s-modal
-        id="shopify-import-modal"
-        heading={t("productAdmin.importHeading")}
-        size="large-100"
-        onShow={() => setImportOpen(true)}
-        onHide={() => setImportOpen(false)}
-      >
-        <s-stack gap="base">
-          <s-search-field
-            label={t("productAdmin.importSearchLabel")}
-            labelAccessibilityVisibility="exclusive"
-            placeholder={t("productAdmin.importSearchPlaceholder")}
-            value={catalogQuery}
-            onInput={(event) => {
-              setCatalogQuery(
-                readFieldValue(event.currentTarget as FieldElement),
-              );
-            }}
-            onChange={(event) => {
-              setCatalogQuery(
-                readFieldValue(event.currentTarget as FieldElement),
-              );
-            }}
-          ></s-search-field>
-          {!importOpen ? null : visibleCatalog.length === 0 ? (
-            <s-text tone="neutral">{t("productAdmin.importEmpty")}</s-text>
-          ) : (
-            visibleCatalog.map((product) => {
-              const selectableIds = product.variants
-                .map((variant) => variant.id)
-                .filter((id) => !importedVariantIds.has(id));
-              const allSelected =
-                selectableIds.length > 0 &&
-                selectableIds.every((id) => selectedVariants.includes(id));
-
-              return (
-                <s-box
-                  key={product.id}
-                  padding="base"
-                  background="subdued"
-                  border="base"
-                  borderRadius="base"
-                >
-                  <s-stack gap="small">
-                    <s-checkbox
-                      label={product.title}
-                      checked={allSelected}
-                      disabled={selectableIds.length === 0}
-                      onChange={(event) => {
-                        toggleProductVariants(
-                          product,
-                          Boolean((event.currentTarget as FieldElement).checked),
-                        );
-                      }}
-                    ></s-checkbox>
-                    <s-text tone="neutral">{product.handle}</s-text>
-                    {product.variants.map((variant) => {
-                      const imported = importedVariantIds.has(variant.id);
-                      const label = variant.sku
-                        ? `${variant.title} · ${variant.sku}`
-                        : variant.title;
-                      return (
-                        <s-checkbox
-                          key={variant.id}
-                          label={
-                            imported
-                              ? t("productAdmin.variantImported", { name: label })
-                              : label
-                          }
-                          checked={
-                            imported || selectedVariants.includes(variant.id)
-                          }
-                          disabled={imported}
-                          onChange={(event) => {
-                            toggleVariant(
-                              variant.id,
-                              Boolean(
-                                (event.currentTarget as FieldElement).checked,
-                              ),
-                            );
-                          }}
-                        ></s-checkbox>
-                      );
-                    })}
-                  </s-stack>
-                </s-box>
-              );
-            })
-          )}
-        </s-stack>
-        <s-button
-          slot="primary-action"
-          variant="primary"
-          disabled={busy || selectedVariants.length === 0}
-          loading={busy}
-          onClick={() => {
-            const formData = new FormData();
-            formData.set("intent", "import");
-            formData.set("variantIds", JSON.stringify(selectedVariants));
-            fetcher.submit(formData, { method: "post" });
-          }}
-        >
-          {t("productAdmin.importSelected", {
-            count: selectedVariants.length,
-          })}
-        </s-button>
-        <s-button
-          slot="secondary-actions"
-          variant="secondary"
-          commandFor="shopify-import-modal"
-          command="--hide"
-        >
-          {t("contentManager.cancel")}
-        </s-button>
-      </s-modal>
     </s-page>
   );
 }

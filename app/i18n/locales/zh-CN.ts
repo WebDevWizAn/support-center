@@ -263,7 +263,7 @@ export const zhCN: MessageTree = {
     editHeading: "编辑产品",
     importHeading: "从 Shopify 导入",
     importIntro: "选择 Shopify 变体复制到应用中。导入后的修改只保存在应用内，不会改动 Shopify 商品。",
-    importOpen: "选择 Shopify 变体",
+    importOpen: "选择 Shopify 产品",
     importSearchLabel: "搜索 Shopify 产品",
     importSearchPlaceholder: "按产品、变体或 SKU 搜索",
     importEmpty: "没有找到 Shopify 产品。",

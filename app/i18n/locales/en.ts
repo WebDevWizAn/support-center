@@ -264,7 +264,7 @@ export const en: MessageTree = {
     editHeading: "Edit product",
     importHeading: "Import from Shopify",
     importIntro: "Select Shopify variants to copy into the app. After import, edits stay in the app and do not change the Shopify catalog.",
-    importOpen: "Select Shopify variants",
+    importOpen: "Select Shopify products",
     importSearchLabel: "Search Shopify products",
     importSearchPlaceholder: "Search by product, variant, or SKU",
     importEmpty: "No Shopify products found.",
