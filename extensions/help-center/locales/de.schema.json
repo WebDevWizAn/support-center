@@ -24,7 +24,7 @@
       "order_tracking_url": { "label": "Link zur Bestellverfolgung" },
       "products_header": { "content": "Produkte" },
       "products_info": {
-        "content": "Die Support-Startseite zeigt nur die in der App verwalteten Produkte an."
+        "content": "Die Support-Startseite zeigt nur App-Produkte mit Hilfeinhalten an."
       },
       "contact_header": { "content": "Kontakt" },
       "show_contact": { "label": "Kontakt anzeigen" },

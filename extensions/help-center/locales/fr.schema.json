@@ -24,7 +24,7 @@
       "order_tracking_url": { "label": "Lien de suivi de commande" },
       "products_header": { "content": "Produits" },
       "products_info": {
-        "content": "La page d'accueil de l'assistance affiche uniquement les produits gérés dans l'application."
+        "content": "La page d'accueil de l'assistance affiche uniquement les produits de l'application qui ont du contenu d'aide."
       },
       "contact_header": { "content": "Contact" },
       "show_contact": { "label": "Afficher le contact" },

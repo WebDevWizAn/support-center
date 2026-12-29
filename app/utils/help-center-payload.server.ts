@@ -362,8 +362,20 @@ export async function buildHelpCenterStorefrontPayload(
     (left, right) => Number(left.sortOrder || 0) - Number(right.sortOrder || 0),
   );
 
+  const handlesWithContent = new Set(
+    entries.flatMap((entry) =>
+      entry.productModel
+        .split(",")
+        .map((handle) => handle.trim())
+        .filter(Boolean),
+    ),
+  );
+
   return {
-    products: toStorefrontProducts(products, rewriteProductUrls),
+    products: toStorefrontProducts(
+      products.filter((product) => handlesWithContent.has(product.handle)),
+      rewriteProductUrls,
+    ),
     entries,
   };
 }

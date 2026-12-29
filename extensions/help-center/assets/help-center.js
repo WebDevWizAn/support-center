@@ -464,6 +464,17 @@
       );
 
       this.tabDefinitions = this.buildTabDefinitions();
+      const handlesWithContent = new Set(
+        this.items.flatMap((item) => item.productModels),
+      );
+      this.products = this.products.filter((product) =>
+        handlesWithContent.has(product.handle),
+      );
+      this.productMap = Object.create(null);
+      for (const product of this.products) {
+        this.productMap[product.handle] = product;
+      }
+      this.resolveProduct = createProductResolver(this.products);
       this.supportProducts = this.products;
       this.featuredProduct = this.supportProducts[0]?.handle || "";
       this.readUrlState();

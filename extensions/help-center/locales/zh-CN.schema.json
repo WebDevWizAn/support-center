@@ -24,7 +24,7 @@
       "order_tracking_url": { "label": "订单追踪链接" },
       "products_header": { "content": "产品" },
       "products_info": {
-        "content": "支持中心首页只展示应用「产品管理」中的产品。"
+        "content": "支持中心首页只展示应用「产品管理」中已有帮助内容的产品。"
       },
       "contact_header": { "content": "联系我们" },
       "show_contact": { "label": "显示联系我们" },
