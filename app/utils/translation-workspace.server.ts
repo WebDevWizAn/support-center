@@ -32,10 +32,12 @@ import {
   saveContentTranslation,
   type ResourceTranslationRecord,
 } from "./translations.server";
-import type {
-  TranslationLanguageCard,
-  TranslationStatus,
-  TranslationWorkspaceEntry,
+import {
+  DEFAULT_TRANSLATION_TAB,
+  resolveTranslationStatus,
+  type TranslationLanguageCard,
+  type TranslationStatus,
+  type TranslationWorkspaceEntry,
 } from "./translation-workspace.shared";
 
 export type {
@@ -52,23 +54,25 @@ function isContentTypeKey(value: string): value is ContentTypeKey {
 function entryStatus(
   entry: MetaobjectEntry,
   record: ResourceTranslationRecord | undefined,
-  listField: string,
+  contentKey: ContentTypeKey,
 ): TranslationStatus {
-  const translatedTitle = record?.fields[listField]?.trim() ?? "";
-  if (!translatedTitle) return "untranslated";
-  if ((record?.outdatedKeys.length ?? 0) > 0) return "outdated";
-  return "translated";
+  return resolveTranslationStatus(
+    entry.fields,
+    record?.fields ?? {},
+    TRANSLATABLE_FIELD_KEYS[contentKey],
+    record?.outdatedKeys ?? [],
+  );
 }
 
 function countStatuses(
   entries: MetaobjectEntry[],
   records: Map<string, ResourceTranslationRecord>,
-  listField: string,
+  contentKey: ContentTypeKey,
 ) {
   let translated = 0;
   let outdated = 0;
   for (const entry of entries) {
-    const status = entryStatus(entry, records.get(entry.id), listField);
+    const status = entryStatus(entry, records.get(entry.id), contentKey);
     if (status === "translated") translated += 1;
     if (status === "outdated") outdated += 1;
   }
@@ -108,7 +112,7 @@ export async function loadTranslationOverview(
       ? await loadTranslationRecords(admin, language.code, allIds)
       : new Map<string, ResourceTranslationRecord>();
     const resources = groups.map((group) => {
-      const counts = countStatuses(group.entries, records, group.config.listField);
+      const counts = countStatuses(group.entries, records, group.key);
       return {
         key: group.key,
         heading: group.config.heading,
@@ -152,10 +156,10 @@ export async function translationWorkspaceLoader({
     throw redirect("/app/translations");
   }
 
-  const requestedType = url.searchParams.get("type") ?? "faq";
+  const requestedType = url.searchParams.get("type") ?? DEFAULT_TRANSLATION_TAB;
   const contentKey: ContentTypeKey = isContentTypeKey(requestedType)
     ? requestedType
-    : "faq";
+    : DEFAULT_TRANSLATION_TAB;
   const productHandle = url.searchParams.get("product") ?? "";
   const selectedId = url.searchParams.get("id") ?? "";
   const config = getLocalizedContentType(contentKey, locale);
@@ -196,7 +200,7 @@ export async function translationWorkspaceLoader({
         id: entry.id,
         title: entry.fields[config.listField] ?? entry.handle,
         productLabel: entry.fields.products ?? "",
-        status: entryStatus(entry, record, config.listField),
+        status: entryStatus(entry, record, contentKey),
         source: entry.fields,
         translation: record?.fields ?? {},
         outdatedKeys: record?.outdatedKeys ?? [],

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFetcher, useNavigate, useSearchParams } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import {
-  CONTENT_TAB_KEYS,
   getLocalizedContentType,
   TRANSLATABLE_FIELD_KEYS,
   type ContentTypeConfig,
@@ -11,18 +10,21 @@ import {
 } from "../models/content-types";
 import type { StoreProduct } from "../utils/products.shared";
 import type { ContentLanguageOption } from "../utils/translations.shared";
-import type {
-  TranslationStatus,
-  TranslationWorkspaceEntry,
+import {
+  TRANSLATION_TAB_KEYS,
+  type TranslationStatus,
+  type TranslationWorkspaceEntry,
 } from "../utils/translation-workspace.shared";
 import { repairHtmlMediaSizingFromSource } from "../utils/html-images.shared";
 import { isRichTextJson, richTextToHtml, richTextToPlainText } from "../utils/rich-text.shared";
 import { useI18n } from "../i18n/use-i18n";
 import CategorySelectField from "./CategorySelectField";
 import RichTextEditor from "./RichTextEditor";
+import { uploadFileToShopify } from "./rich-text/shopify-media";
 import "./TranslationWorkspace.css";
 
 type FieldElement = HTMLElement & { value?: string };
+type DropZoneElement = HTMLElement & { files?: File[]; value?: string };
 
 function readFieldValue(element: FieldElement | null): string {
   return element?.value ?? "";
@@ -44,10 +46,97 @@ function editorValue(field: FieldConfig, value: string): string {
   return value;
 }
 
-function statusTone(status: TranslationStatus): "success" | "warning" | "critical" {
+function statusTone(
+  status: TranslationStatus,
+): "success" | "info" | "warning" | "critical" {
   if (status === "translated") return "success";
+  if (status === "partial") return "info";
   if (status === "outdated") return "critical";
   return "warning";
+}
+
+function statusLabel(
+  status: TranslationStatus,
+  t: (key: string) => string,
+): string {
+  if (status === "translated") return t("contentManager.translated");
+  if (status === "partial") return t("contentManager.partial");
+  if (status === "outdated") return t("translations.outdated");
+  return t("contentManager.untranslated");
+}
+
+function FileUploadField({
+  field,
+  value,
+  disabled,
+  onChange,
+}: {
+  field: FieldConfig;
+  value: string;
+  disabled?: boolean;
+  onChange: (value: string) => void;
+}) {
+  const { t } = useI18n();
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState("");
+
+  const upload = async (file: File, dropZone: DropZoneElement) => {
+    setUploading(true);
+    setError("");
+    try {
+      const url = await uploadFileToShopify(file);
+      onChange(url);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : t("messages.somethingWrong"));
+    } finally {
+      setUploading(false);
+      dropZone.value = "";
+    }
+  };
+
+  return (
+    <s-stack gap="small">
+      <s-drop-zone
+        label={field.label}
+        accept=".pdf,application/pdf"
+        disabled={uploading || disabled}
+        error={error || undefined}
+        onChange={(event) => {
+          const dropZone = event.currentTarget as DropZoneElement;
+          const file = dropZone.files?.[0];
+          if (!file) return;
+          void upload(file, dropZone);
+        }}
+        onDropRejected={() => {
+          setError(t("contentManager.pdfHint"));
+        }}
+      ></s-drop-zone>
+      {uploading ? <s-text tone="neutral">{t("contentManager.uploadingPdf")}</s-text> : null}
+      {value ? (
+        <s-link href={value} target="_blank">
+          {t("contentManager.viewPdf")}
+        </s-link>
+      ) : (
+        <s-text tone="neutral">{t("contentManager.pdfHint")}</s-text>
+      )}
+    </s-stack>
+  );
+}
+
+function SourceFileField({ field, value }: { field: FieldConfig; value: string }) {
+  const { t } = useI18n();
+  return (
+    <s-stack gap="small">
+      <s-text type="strong">{field.label}</s-text>
+      {value ? (
+        <s-link href={value} target="_blank">
+          {t("contentManager.viewPdf")}
+        </s-link>
+      ) : (
+        <s-text color="subdued">{t("translations.emptySource")}</s-text>
+      )}
+    </s-stack>
+  );
 }
 
 export default function TranslationWorkspace({
@@ -275,7 +364,8 @@ export default function TranslationWorkspace({
           {t("translations.backToList")}
         </s-link>
         <div className="translation-workspace">
-          <s-section heading={t("translations.sidebarHeading")}>
+          <div className="translation-workspace__sidebar">
+            <s-section heading={t("translations.sidebarHeading")}>
             <s-stack gap="base">
               <s-select
                 label={t("contentManager.language")}
@@ -302,7 +392,7 @@ export default function TranslationWorkspace({
                   navigate(workspacePath({ type: next, id: null }));
                 }}
               >
-                {(["category", ...CONTENT_TAB_KEYS] as ContentTypeKey[]).map((tabKey) => (
+                {TRANSLATION_TAB_KEYS.map((tabKey) => (
                   <s-option key={tabKey} value={tabKey}>
                     {getLocalizedContentType(tabKey, locale).heading}
                   </s-option>
@@ -342,11 +432,7 @@ export default function TranslationWorkspace({
                           )}
                           <s-stack direction="inline">
                             <s-badge tone={statusTone(entry.status)}>
-                              {entry.status === "translated"
-                                ? t("contentManager.translated")
-                                : entry.status === "outdated"
-                                  ? t("translations.outdated")
-                                  : t("contentManager.untranslated")}
+                              {statusLabel(entry.status, t)}
                             </s-badge>
                           </s-stack>
                         </s-stack>
@@ -356,32 +442,33 @@ export default function TranslationWorkspace({
                 </div>
               )}
             </s-stack>
-          </s-section>
+            </s-section>
+            <div className="translation-workspace__actions">
+              <s-button
+                variant="primary"
+                onClick={saveTranslation}
+                loading={fetcher.state !== "idle" && fetcher.formData?.get("intent") === "save"}
+                disabled={!selectedLanguage.available || fetcher.state !== "idle"}
+              >
+                {t("common.saveChanges")}
+              </s-button>
+              <s-button
+                onClick={runAiTranslate}
+                loading={
+                  fetcher.state !== "idle" &&
+                  fetcher.formData?.get("intent") === "ai-translate"
+                }
+                disabled={!selectedLanguage.available || fetcher.state !== "idle"}
+              >
+                {t("contentManager.aiTranslate")}
+              </s-button>
+            </div>
+          </div>
           <s-section>
             <s-stack gap="base">
               {selectedEntry.outdatedKeys.length > 0 ? (
                 <s-banner tone="warning">{t("translations.outdatedBanner")}</s-banner>
               ) : null}
-              <s-stack direction="inline" gap="small">
-                <s-button
-                  variant="primary"
-                  onClick={saveTranslation}
-                  loading={fetcher.state !== "idle" && fetcher.formData?.get("intent") === "save"}
-                  disabled={!selectedLanguage.available || fetcher.state !== "idle"}
-                >
-                  {t("common.saveChanges")}
-                </s-button>
-                <s-button
-                  onClick={runAiTranslate}
-                  loading={
-                    fetcher.state !== "idle" &&
-                    fetcher.formData?.get("intent") === "ai-translate"
-                  }
-                  disabled={!selectedLanguage.available || fetcher.state !== "idle"}
-                >
-                  {t("contentManager.aiTranslate")}
-                </s-button>
-              </s-stack>
               <div className="translation-editor">
                 <div className="translation-editor__pane translation-editor__pane--source">
                   <s-heading>{defaultLanguage}</s-heading>
@@ -425,6 +512,15 @@ export default function TranslationWorkspace({
                             value={sourceValue}
                             readOnly
                           ></s-text-area>
+                        );
+                      }
+                      if (field.inputType === "file") {
+                        return (
+                          <SourceFileField
+                            key={`source-${field.key}`}
+                            field={field}
+                            value={sourceValue}
+                          />
                         );
                       }
                       return (
@@ -483,6 +579,19 @@ export default function TranslationWorkspace({
                               }))
                             }
                           ></s-text-area>
+                        );
+                      }
+                      if (field.inputType === "file") {
+                        return (
+                          <FileUploadField
+                            key={`target-${selectedEntry.id}-${field.key}`}
+                            field={field}
+                            value={draft[field.key] ?? ""}
+                            disabled={!selectedLanguage.available}
+                            onChange={(value) =>
+                              setDraft((current) => ({ ...current, [field.key]: value }))
+                            }
+                          />
                         );
                       }
                       return (
@@ -569,6 +678,7 @@ export default function TranslationWorkspace({
             >
               <s-option value="all">{t("translations.statusAll")}</s-option>
               <s-option value="untranslated">{t("contentManager.untranslated")}</s-option>
+              <s-option value="partial">{t("contentManager.partial")}</s-option>
               <s-option value="translated">{t("contentManager.translated")}</s-option>
               <s-option value="outdated">{t("translations.outdated")}</s-option>
             </s-select>
@@ -583,7 +693,7 @@ export default function TranslationWorkspace({
             }
           ></s-search-field>
           <s-stack direction="inline" gap="small">
-            {(["category", ...CONTENT_TAB_KEYS] as ContentTypeKey[]).map((tabKey) => (
+            {TRANSLATION_TAB_KEYS.map((tabKey) => (
               <s-button
                 key={tabKey}
                 variant={tabKey === contentKey ? "primary" : "secondary"}
@@ -649,11 +759,7 @@ export default function TranslationWorkspace({
                   ) : null}
                   <s-table-cell>
                     <s-badge tone={statusTone(entry.status)}>
-                      {entry.status === "translated"
-                        ? t("contentManager.translated")
-                        : entry.status === "outdated"
-                          ? t("translations.outdated")
-                          : t("contentManager.untranslated")}
+                      {statusLabel(entry.status, t)}
                     </s-badge>
                   </s-table-cell>
                   <s-table-cell>
