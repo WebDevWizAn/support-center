@@ -8,8 +8,10 @@ import {
 } from "./help-center-storefront.server";
 import { listInstalledShops } from "./installed-shops.server";
 import {
+  appInstallUrl,
   HELP_CENTER_SITES,
   isContentShop,
+  managedSites,
   normalizeShopDomain,
   type HelpCenterSite,
   type SiteLanguage,
@@ -25,6 +27,7 @@ export interface SiteStatus {
   language: SiteLanguage;
   role: SiteRole;
   installed: boolean;
+  installUrl: string;
   storefront: HelpCenterStorefrontResult | null;
   error: string | null;
 }
@@ -41,16 +44,30 @@ function languageBase(locale: string): string {
   return locale.toLowerCase().split("-")[0] ?? locale.toLowerCase();
 }
 
+async function adminForSite(
+  shop: string,
+  currentShop: string,
+  currentAdmin: AdminApiContext,
+): Promise<AdminApiContext> {
+  return shop === normalizeShopDomain(currentShop)
+    ? currentAdmin
+    : (await getShopAdmin(shop)).admin;
+}
+
 async function inspectSite(
   site: HelpCenterSite,
   installedShops: Set<string>,
   currentShop: string,
   currentAdmin: AdminApiContext,
 ): Promise<SiteStatus> {
+  const base = {
+    ...site,
+    installUrl: appInstallUrl(site.shop, process.env.SHOPIFY_API_KEY ?? ""),
+  };
   const installed = installedShops.has(site.shop);
   if (!installed) {
     return {
-      ...site,
+      ...base,
       installed: false,
       storefront: null,
       error: null,
@@ -58,20 +75,17 @@ async function inspectSite(
   }
 
   try {
-    const admin =
-      site.shop === normalizeShopDomain(currentShop)
-        ? currentAdmin
-        : (await getShopAdmin(site.shop)).admin;
+    const admin = await adminForSite(site.shop, currentShop, currentAdmin);
     const storefront = await inspectHelpCenterStorefront(admin);
     return {
-      ...site,
+      ...base,
       installed: true,
       storefront,
       error: storefront.status === "error" ? storefront.error : null,
     };
   } catch (error) {
     return {
-      ...site,
+      ...base,
       installed: true,
       storefront: null,
       error: error instanceof Error ? error.message : "site_status_failed",
@@ -84,7 +98,7 @@ export async function loadSiteManagementSnapshot(
   currentShop: string,
 ): Promise<SiteManagementSnapshot> {
   const installed = new Set(await listInstalledShops());
-  installed.add(currentShop);
+  installed.add(normalizeShopDomain(currentShop));
 
   const [locales, translations, sites] = await Promise.all([
     loadShopLocales(contentAdmin).catch(() => []),
@@ -93,7 +107,7 @@ export async function loadSiteManagementSnapshot(
       de: { translated: 0, total: 0 },
     })),
     Promise.all(
-      HELP_CENTER_SITES.map((site) =>
+      managedSites(currentShop).map((site) =>
         inspectSite(site, installed, currentShop, contentAdmin),
       ),
     ),
@@ -109,6 +123,47 @@ export async function loadSiteManagementSnapshot(
     translations,
     sites,
   };
+}
+
+export type SitePageInstallResult =
+  | { site: HelpCenterSite; outcome: "ready" }
+  | { site: HelpCenterSite; outcome: "not_installed" }
+  | { site: HelpCenterSite; outcome: "needs_scopes" }
+  | { site: HelpCenterSite; outcome: "error"; error: string }
+  | { site: null; outcome: "unknown_site" };
+
+export async function installSitePage(
+  siteId: string,
+  currentAdmin: AdminApiContext,
+  currentShop: string,
+): Promise<SitePageInstallResult> {
+  const site = managedSites(currentShop).find((item) => item.id === siteId);
+  if (!site) return { site: null, outcome: "unknown_site" };
+
+  const installed =
+    site.shop === normalizeShopDomain(currentShop) ||
+    (await listInstalledShops()).includes(site.shop);
+  if (!installed) return { site, outcome: "not_installed" };
+
+  try {
+    const admin = await adminForSite(site.shop, currentShop, currentAdmin);
+    const storefront = await ensureHelpCenterStorefront(admin);
+    if (storefront.status === "ready") return { site, outcome: "ready" };
+    if (storefront.status === "needs_scopes") {
+      return { site, outcome: "needs_scopes" };
+    }
+    return {
+      site,
+      outcome: "error",
+      error: storefront.error || "storefront_setup_failed",
+    };
+  } catch (error) {
+    return {
+      site,
+      outcome: "error",
+      error: error instanceof Error ? error.message : "storefront_setup_failed",
+    };
+  }
 }
 
 export async function setupInstalledReplicaStorefronts(): Promise<

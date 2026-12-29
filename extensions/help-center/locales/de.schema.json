@@ -23,9 +23,8 @@
       "jump_order_label": { "label": "Text für Bestellverfolgung" },
       "order_tracking_url": { "label": "Link zur Bestellverfolgung" },
       "products_header": { "content": "Produkte" },
-      "products": { "label": "Support-Produkte" },
       "products_info": {
-        "content": "Wählen Sie die Produkte aus, die auf der Support-Startseite angezeigt werden. Leer lassen, um automatisch alle Produkte mit verknüpften Support-Inhalten anzuzeigen."
+        "content": "Die Support-Startseite zeigt nur die in der App verwalteten Produkte an."
       },
       "contact_header": { "content": "Kontakt" },
       "show_contact": { "label": "Kontakt anzeigen" },

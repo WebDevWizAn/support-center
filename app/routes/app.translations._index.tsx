@@ -23,7 +23,7 @@ export default function TranslationsIndexPage() {
   return (
     <s-page heading={t("nav.translations")} inlineSize="large">
       <s-link slot="breadcrumb-actions" href="/app">
-        {t("common.helpCenter")}
+        {t("productAdmin.title")}
       </s-link>
       <s-section heading={t("translations.overviewHeading")}>
         <s-stack gap="base">

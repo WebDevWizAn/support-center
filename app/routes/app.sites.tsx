@@ -1,16 +1,27 @@
+import { useEffect, useRef } from "react";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
   LoaderFunctionArgs,
 } from "react-router";
-import { useFetcher, useLoaderData, useNavigate } from "react-router";
-import { boundary } from "@shopify/shopify-app-react-router/server";
-import { authenticateContentShop } from "../utils/content-access.server";
 import {
+  useFetcher,
+  useLoaderData,
+  useNavigate,
+  useRevalidator,
+} from "react-router";
+import { useAppBridge } from "@shopify/app-bridge-react";
+import { boundary } from "@shopify/shopify-app-react-router/server";
+import { getSessionLocale } from "../i18n/index.server";
+import { createTranslator } from "../i18n/translator";
+import { authenticateContentShop } from "../utils/content-access.server";
+import { STOREFRONT_SETUP_SCOPES } from "../utils/help-center-storefront.server";
+import {
+  installSitePage,
   loadSiteManagementSnapshot,
   setupInstalledReplicaStorefronts,
 } from "../utils/sites.server";
-import { APP_PROXY_SCOPE } from "../utils/sites.shared";
+import { APP_PROXY_SCOPE, normalizeShopDomain } from "../utils/sites.shared";
 import { useI18n } from "../i18n/use-i18n";
 
 function hasAppProxyScope(scope: string | undefined): boolean {
@@ -30,27 +41,62 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { admin, session, scopes } = await authenticateContentShop(request);
+  const t = createTranslator(getSessionLocale(session, request));
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
 
   if (intent === "grant-app-proxy") {
     await scopes.request([APP_PROXY_SCOPE]);
+    return { ok: true, message: "" };
+  }
+
+  if (intent === "install-page") {
+    const result = await installSitePage(
+      String(form.get("siteId") ?? ""),
+      admin,
+      session.shop,
+    );
+    if (result.outcome === "unknown_site") {
+      return { ok: false, message: t("sites.unknownSite") };
+    }
+    const site = result.site.name;
+    if (result.outcome === "ready") {
+      return { ok: true, message: t("sites.pageInstalled", { site }) };
+    }
+    if (result.outcome === "not_installed") {
+      return { ok: false, message: t("sites.pageNeedsApp", { site }) };
+    }
+    if (result.outcome === "needs_scopes") {
+      if (result.site.shop === normalizeShopDomain(session.shop)) {
+        await scopes.request([...STOREFRONT_SETUP_SCOPES]);
+      }
+      return { ok: false, message: t("sites.pageNeedsScopes", { site }) };
+    }
+    return {
+      ok: false,
+      message: t("sites.pageInstallFailed", { site, message: result.error }),
+    };
   }
 
   if (intent === "setup-replicas") {
     const results = await setupInstalledReplicaStorefronts();
+    if (results.length === 0) {
+      return { ok: false, message: t("sites.noInstalledReplicas") };
+    }
+    const failed = results.filter((result) => result.status !== "ready").length;
+    if (failed > 0) {
+      return {
+        ok: false,
+        message: t("sites.replicasInstallFailed", { count: failed }),
+      };
+    }
     return {
-      snapshot: await loadSiteManagementSnapshot(admin, session.shop),
-      proxyReady: hasAppProxyScope(session.scope),
-      results,
+      ok: true,
+      message: t("sites.replicasInstalled", { count: results.length }),
     };
   }
 
-  return {
-    snapshot: await loadSiteManagementSnapshot(admin, session.shop),
-    proxyReady: hasAppProxyScope(session.scope),
-    results: [],
-  };
+  return { ok: false, message: t("messages.unknownAction") };
 };
 
 function statusTone(
@@ -64,13 +110,41 @@ function statusTone(
 }
 
 export default function SitesPage() {
-  const loaderData = useLoaderData<typeof loader>();
+  const snapshot = useLoaderData<typeof loader>();
   const fetcher = useFetcher<typeof action>();
+  const revalidator = useRevalidator();
+  const shopify = useAppBridge();
   const { t } = useI18n();
-  const snapshot = fetcher.data?.snapshot ?? loaderData;
-  const proxyReady = fetcher.data?.proxyReady ?? loaderData.proxyReady;
+  const proxyReady = snapshot.proxyReady;
   const busy = fetcher.state !== "idle";
   const navigate = useNavigate();
+  const awaitingInstall = useRef(false);
+  const pendingIntent = busy ? String(fetcher.formData?.get("intent") ?? "") : "";
+  const pendingSiteId = busy ? String(fetcher.formData?.get("siteId") ?? "") : "";
+
+  useEffect(() => {
+    if (!fetcher.data?.message) return;
+    shopify.toast.show(fetcher.data.message, {
+      isError: fetcher.data.ok === false,
+    });
+  }, [fetcher.data, shopify]);
+
+  const { revalidate } = revalidator;
+  useEffect(() => {
+    const refreshAfterInstall = () => {
+      if (!awaitingInstall.current || document.visibilityState !== "visible") {
+        return;
+      }
+      awaitingInstall.current = false;
+      void revalidate();
+    };
+    window.addEventListener("focus", refreshAfterInstall);
+    document.addEventListener("visibilitychange", refreshAfterInstall);
+    return () => {
+      window.removeEventListener("focus", refreshAfterInstall);
+      document.removeEventListener("visibilitychange", refreshAfterInstall);
+    };
+  }, [revalidate]);
 
   return (
     <s-page heading={t("sites.title")} inlineSize="large">
@@ -131,6 +205,24 @@ export default function SitesPage() {
       </s-section>
 
       <s-section heading={t("sites.tableHeading")} padding="none">
+        <s-box padding="base">
+          <s-stack
+            direction="inline"
+            gap="base"
+            alignItems="center"
+            justifyContent="space-between"
+          >
+            <s-text tone="neutral">{t("sites.installHint")}</s-text>
+            <s-button
+              variant="secondary"
+              loading={revalidator.state === "loading"}
+              disabled={busy || revalidator.state === "loading"}
+              onClick={() => void revalidate()}
+            >
+              {t("sites.refresh")}
+            </s-button>
+          </s-stack>
+        </s-box>
         <s-table>
           <s-table-header-row>
             <s-table-header listSlot="primary">{t("sites.columnSite")}</s-table-header>
@@ -138,10 +230,18 @@ export default function SitesPage() {
             <s-table-header>{t("sites.columnLanguage")}</s-table-header>
             <s-table-header>{t("sites.columnInstall")}</s-table-header>
             <s-table-header listSlot="secondary">{t("sites.columnStorefront")}</s-table-header>
+            <s-table-header>{t("sites.columnActions")}</s-table-header>
           </s-table-header-row>
           <s-table-body>
             {snapshot.sites.map((site) => {
               const storefrontStatus = site.storefront?.status ?? null;
+              const canInstallApp =
+                Boolean(site.installUrl) &&
+                (!site.installed ||
+                  storefrontStatus === null ||
+                  storefrontStatus === "needs_scopes");
+              const installingPage =
+                pendingIntent === "install-page" && pendingSiteId === site.id;
               return (
                 <s-table-row key={site.id}>
                   <s-table-cell>
@@ -186,6 +286,34 @@ export default function SitesPage() {
                       ) : null}
                     </s-stack>
                   </s-table-cell>
+                  <s-table-cell>
+                    <s-stack direction="inline" gap="small-200" alignItems="center">
+                      <s-button
+                        variant="secondary"
+                        href={canInstallApp ? site.installUrl : undefined}
+                        target="_blank"
+                        disabled={!canInstallApp}
+                        onClick={() => {
+                          if (canInstallApp) awaitingInstall.current = true;
+                        }}
+                      >
+                        {t("sites.installApp")}
+                      </s-button>
+                      <s-button
+                        variant="secondary"
+                        loading={installingPage}
+                        disabled={!site.installed || busy}
+                        onClick={() =>
+                          fetcher.submit(
+                            { intent: "install-page", siteId: site.id },
+                            { method: "POST" },
+                          )
+                        }
+                      >
+                        {t("sites.installPage")}
+                      </s-button>
+                    </s-stack>
+                  </s-table-cell>
                 </s-table-row>
               );
             })}
@@ -198,6 +326,7 @@ export default function SitesPage() {
           <s-paragraph>{t("sites.actionsBody")}</s-paragraph>
           <s-button
             variant="primary"
+            loading={pendingIntent === "setup-replicas"}
             disabled={busy}
             onClick={() =>
               fetcher.submit({ intent: "setup-replicas" }, { method: "POST" })

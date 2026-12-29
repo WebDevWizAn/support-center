@@ -23,9 +23,8 @@
       "jump_order_label": { "label": "Texte suivi de commande" },
       "order_tracking_url": { "label": "Lien de suivi de commande" },
       "products_header": { "content": "Produits" },
-      "products": { "label": "Produits d'assistance" },
       "products_info": {
-        "content": "Sélectionnez les produits à afficher sur la page d'accueil de l'assistance. Laissez vide pour afficher automatiquement tous les produits liés à du contenu d'assistance."
+        "content": "La page d'accueil de l'assistance affiche uniquement les produits gérés dans l'application."
       },
       "contact_header": { "content": "Contact" },
       "show_contact": { "label": "Afficher le contact" },

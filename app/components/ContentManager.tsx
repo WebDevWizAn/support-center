@@ -24,6 +24,7 @@ import { uploadFileToShopify } from "./rich-text/shopify-media";
 import { useI18n } from "../i18n/use-i18n";
 import CategorySelectField from "./CategorySelectField";
 import RichTextEditor from "./RichTextEditor";
+import ConfirmDeleteModal from "./ConfirmDeleteModal";
 import "./ContentManager.css";
 
 interface ContentManagerProps {
@@ -736,6 +737,9 @@ export default function ContentManager({
     emptyValues(config),
   );
   const [orderedEntries, setOrderedEntries] = useState(visibleEntries);
+  const [pendingDelete, setPendingDelete] = useState<MetaobjectEntry | null>(
+    null,
+  );
   const dragIndex = useRef<number | null>(null);
 
   useEffect(() => {
@@ -782,6 +786,8 @@ export default function ContentManager({
         setFormValues(emptyValues(config));
         setFormOpen(false);
         setEditingId(null);
+        setPendingDelete(null);
+        void shopify.modal.hide?.("content-delete-modal");
       }
     }
   }, [fetcher.data, shopify, config]);
@@ -937,7 +943,7 @@ export default function ContentManager({
       inlineSize="large"
     >
       <s-link slot="breadcrumb-actions" href="/app">
-        {t("common.helpCenter")}
+        {t("productAdmin.title")}
       </s-link>
 
       {presetProduct ? (
@@ -1180,7 +1186,9 @@ export default function ContentManager({
                         {translating ? null : (
                           <s-button
                             tone="critical"
-                            onClick={() => submitDelete(entry.id)}
+                            commandFor="content-delete-modal"
+                            command="--show"
+                            onClick={() => setPendingDelete(entry)}
                             disabled={isSubmitting}
                           >
                             {t("common.delete")}
@@ -1216,6 +1224,20 @@ export default function ContentManager({
         onClose={closeModal}
       />
     ) : null}
+    <ConfirmDeleteModal
+      id="content-delete-modal"
+      heading={t("common.confirmDeleteHeading", {
+        name: pendingDelete ? getListLabel(pendingDelete, config) : "",
+      })}
+      body={t("common.confirmDeleteBody")}
+      confirmLabel={t("common.delete")}
+      cancelLabel={t("contentManager.cancel")}
+      loading={isSubmitting}
+      onConfirm={() => {
+        if (!pendingDelete) return;
+        submitDelete(pendingDelete.id);
+      }}
+    />
     </>
   );
 }

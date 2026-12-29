@@ -190,6 +190,42 @@ export async function listSupportProducts(
   return products.sort((left, right) => left.title.localeCompare(right.title));
 }
 
+export async function findSupportProductById(
+  admin: AdminApiContext,
+  id: string,
+): Promise<StoreProduct | null> {
+  const response = await admin.graphql(
+    `#graphql
+      query SupportCenterSupportProductById($id: ID!) {
+        metaobject(id: $id) {
+          id
+          handle
+          type
+          fields {
+            key
+            value
+          }
+        }
+      }`,
+    { variables: { id } },
+  );
+  const json = await readAdminJson(response);
+  throwGraphqlErrors(json, "support product query failed");
+  const node = json.data?.metaobject as
+    | (GraphqlMetaobjectNode & { type?: string | null })
+    | null
+    | undefined;
+  if (
+    !node ||
+    (node.type &&
+      node.type !== SUPPORT_PRODUCT_TYPE &&
+      !node.type.endsWith("support_product"))
+  ) {
+    return null;
+  }
+  return toStoreProduct(node);
+}
+
 export async function findSupportProductByHandle(
   admin: AdminApiContext,
   handle: string,
@@ -342,6 +378,18 @@ export async function upsertSupportProduct(
   return toStoreProduct(node);
 }
 
+function shopifyFieldsFromForm(formData: FormData) {
+  return {
+    sku: String(formData.get("sku") ?? ""),
+    description: String(formData.get("description") ?? ""),
+    productUrl: String(formData.get("productUrl") ?? ""),
+    shopifyProductId: String(formData.get("shopifyProductId") ?? ""),
+    shopifyVariantId: String(formData.get("shopifyVariantId") ?? ""),
+    shopifyHandle: String(formData.get("shopifyHandle") ?? ""),
+    source: String(formData.get("source") ?? ""),
+  };
+}
+
 export async function createSupportProduct(
   admin: AdminApiContext,
   formData: FormData,
@@ -353,18 +401,22 @@ export async function createSupportProduct(
   }
 
   const existing = await listSupportProducts(admin);
-  const requestedHandle = String(formData.get("handle") ?? "").trim();
-  const handle = uniqueHandle(requestedHandle || title, existing);
+  const handle = uniqueHandle(title, existing);
+  const shopifyFields = shopifyFieldsFromForm(formData);
+  const imported = Boolean(shopifyFields.shopifyVariantId.trim());
 
   return upsertSupportProduct(admin, handle, {
     title,
     handle,
-    sku: String(formData.get("sku") ?? ""),
-    description: String(formData.get("description") ?? ""),
     imageUrl: String(formData.get("imageUrl") ?? ""),
-    productUrl: String(formData.get("productUrl") ?? ""),
-    source: "manual",
-    published: formData.get("published") !== "false",
+    sku: imported ? shopifyFields.sku : "",
+    description: imported ? shopifyFields.description : "",
+    productUrl: imported ? shopifyFields.productUrl : "",
+    shopifyProductId: imported ? shopifyFields.shopifyProductId : "",
+    shopifyVariantId: imported ? shopifyFields.shopifyVariantId : "",
+    shopifyHandle: imported ? shopifyFields.shopifyHandle : "",
+    source: imported ? "shopify" : "manual",
+    published: true,
     sortOrder: existing.length,
   });
 }
@@ -375,32 +427,40 @@ export async function updateSupportProduct(
   t: Translator,
 ): Promise<StoreProduct> {
   const id = String(formData.get("id") ?? "");
-  const handle = String(formData.get("handle") ?? "").trim();
   const title = String(formData.get("title") ?? "").trim();
-  if (!id || !handle) {
+  if (!id) {
     throw new Error(t("messages.missingEntryId"));
   }
   if (!title) {
     throw new Error(t("messages.fieldRequired", { label: t("productAdmin.fields.title") }));
   }
 
-  const existing = await findSupportProductByHandle(admin, handle);
-  if (!existing || existing.id !== id) {
+  const existing = await findSupportProductById(admin, id);
+  if (!existing) {
     throw new Error(t("messages.missingEntryId"));
   }
 
-  return upsertSupportProduct(admin, handle, {
+  const shopifyFields = shopifyFieldsFromForm(formData);
+  const imported = Boolean(shopifyFields.shopifyVariantId.trim());
+
+  return upsertSupportProduct(admin, existing.handle, {
     title,
-    handle,
-    sku: String(formData.get("sku") ?? ""),
-    description: String(formData.get("description") ?? ""),
+    handle: existing.handle,
+    sku: imported ? shopifyFields.sku : existing.sku,
+    description: imported ? shopifyFields.description : existing.description,
     imageUrl: String(formData.get("imageUrl") ?? ""),
-    productUrl: String(formData.get("productUrl") ?? ""),
-    shopifyProductId: existing.shopifyProductId,
-    shopifyVariantId: existing.shopifyVariantId,
-    shopifyHandle: existing.shopifyHandle,
-    source: existing.source,
-    published: formData.get("published") !== "false",
+    productUrl: imported ? shopifyFields.productUrl : existing.onlineStoreUrl,
+    shopifyProductId: imported
+      ? shopifyFields.shopifyProductId
+      : existing.shopifyProductId,
+    shopifyVariantId: imported
+      ? shopifyFields.shopifyVariantId
+      : existing.shopifyVariantId,
+    shopifyHandle: imported
+      ? shopifyFields.shopifyHandle
+      : existing.shopifyHandle,
+    source: imported ? "shopify" : existing.source,
+    published: existing.published !== false,
   });
 }
 

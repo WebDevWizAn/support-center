@@ -45,6 +45,63 @@
     return Array.from(models);
   }
 
+  function numericId(value) {
+    const match = String(value || "").match(/(\d+)(?:\?.*)?$/);
+    return match ? match[1] : "";
+  }
+
+  function productDescription(value) {
+    const text = String(value || "")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    return text.length <= 220 ? text : `${text.slice(0, 217)}...`;
+  }
+
+  function createProductResolver(products) {
+    const index = (pick) => {
+      const map = new Map();
+      for (const product of products) {
+        const key = normalize(pick(product));
+        if (!key) continue;
+        const list = map.get(key) || [];
+        list.push(product);
+        map.set(key, list);
+      }
+      return map;
+    };
+    const unique = (map, key) => {
+      const list = map.get(key);
+      return list && list.length === 1 ? list[0] : null;
+    };
+
+    const byId = index((product) => numericId(product.id));
+    const byHandle = index((product) => product.handle);
+    const byShopifyHandle = index((product) => product.shopifyHandle);
+    const bySku = index((product) => product.sku);
+    const byVariantId = index((product) => numericId(product.shopifyVariantId));
+    const byProductId = index((product) => numericId(product.shopifyProductId));
+    const byTitle = index((product) => product.title);
+
+    return (token) => {
+      const key = normalize(token);
+      if (!key) return null;
+      const id = /^(gid:\/\/shopify\/[a-z]+\/)?\d+$/.test(key) ? numericId(key) : "";
+
+      const productIdMatches = id ? byProductId.get(id) || [] : [];
+      return (
+        (id && unique(byId, id)) ||
+        byHandle.get(key)?.[0] ||
+        unique(byShopifyHandle, key) ||
+        unique(bySku, key) ||
+        (id && unique(byVariantId, id)) ||
+        (productIdMatches.length === 1 ? productIdMatches[0] : null) ||
+        productIdMatches.find((product) => !product.shopifyVariantId) ||
+        unique(byTitle, key)
+      );
+    };
+  }
+
   function normalize(text) {
     return String(text || "")
       .toLowerCase()
@@ -332,9 +389,6 @@
       this.tutorialBody = root.querySelector("[data-help-tutorial-body]");
       this.tutorialModalParent = this.tutorialModal ? this.tutorialModal.parentNode : null;
 
-      this.configuredProductsOnly =
-        root.dataset.configuredProductsOnly === "true";
-
       this.showFlags = {
         faq: root.dataset.showFaq !== "false",
         video: root.dataset.showVideos !== "false",
@@ -358,14 +412,26 @@
         : {};
 
       const productsNode = root.querySelector("[data-help-center-products]");
-      this.products = productsNode
+      const embeddedProducts = productsNode
         ? parseEmbeddedJson(productsNode.textContent, [])
         : [];
 
-      this.productMap = {};
-      for (const product of this.products) {
-        this.productMap[product.handle] = product;
+      this.productMap = Object.create(null);
+      this.products = [];
+      for (const product of Array.isArray(embeddedProducts) ? embeddedProducts : []) {
+        const handle = String(product?.handle || "").trim();
+        if (!handle || this.productMap[handle]) continue;
+        const entry = {
+          ...product,
+          handle,
+          title: String(product.title || "").trim() || handle,
+          description: productDescription(product.description),
+        };
+        this.products.push(entry);
+        this.productMap[handle] = entry;
       }
+      this.products.sort((left, right) => left.title.localeCompare(right.title));
+      this.resolveProduct = createProductResolver(this.products);
 
       const dataNode = root.querySelector("[data-help-center-entries]");
       this.items = dataNode ? parseEmbeddedJson(dataNode.textContent, []) : [];
@@ -374,14 +440,22 @@
         item.id = String(index);
         if (item.bodyHtml) item.bodyHtml = renderStoredText(item.bodyHtml);
         if (item.description) item.descriptionHtml = renderStoredText(item.description);
-        item.productModels = parseModels(
-          item.productModel,
-          item.compatibleProducts,
-        );
+        const models = new Set();
+        for (const token of parseModels(item.productModel, item.compatibleProducts)) {
+          const product = this.resolveProduct(token);
+          if (product) models.add(product.handle);
+        }
+        item.productModels = Array.from(models);
+        const productText = item.productModels
+          .map((handle) => {
+            const product = this.productMap[handle];
+            return `${product.title} ${product.sku || ""} ${handle}`;
+          })
+          .join(" ");
         item.categories = parseCategoryTags(item.category);
         item.category = item.categories.join(", ");
         item.searchText = normalize(
-          `${item.searchText || ""} ${item.category} ${item.typeLabel || ""} ${TYPE_SEARCH_ALIASES[item.type] || ""}`,
+          `${item.searchText || ""} ${productText} ${item.category} ${item.typeLabel || ""} ${TYPE_SEARCH_ALIASES[item.type] || ""}`,
         );
       });
 
@@ -390,8 +464,7 @@
       );
 
       this.tabDefinitions = this.buildTabDefinitions();
-      this.ensureContentProducts();
-      this.supportProducts = this.buildSupportProducts();
+      this.supportProducts = this.products;
       this.featuredProduct = this.supportProducts[0]?.handle || "";
       this.readUrlState();
       this.renderProductSupport();
@@ -454,47 +527,8 @@
       return tabs;
     }
 
-    contentProductHandles() {
-      const handlesWithContent = new Set();
-      for (const item of this.items) {
-        for (const handle of item.productModels) {
-          handlesWithContent.add(handle);
-        }
-      }
-      return handlesWithContent;
-    }
-
-    ensureContentProducts() {
-      for (const handle of this.contentProductHandles()) {
-        if (!handle || this.productMap[handle]) continue;
-        const product = {
-          handle,
-          title: handle,
-          description: "",
-          imageUrl: "",
-          url: "",
-        };
-        this.products.push(product);
-        this.productMap[handle] = product;
-      }
-    }
-
-    buildSupportProducts() {
-      const handlesWithContent = this.contentProductHandles();
-      if (this.configuredProductsOnly) {
-        return this.products.filter(
-          (product) =>
-            product.configured || handlesWithContent.has(product.handle),
-        );
-      }
-
-      return this.products.filter((product) =>
-        handlesWithContent.has(product.handle),
-      );
-    }
-
     productLabel(handle) {
-      return this.productMap[handle]?.title || handle;
+      return this.productMap[handle]?.title || "";
     }
 
     getProductItems(handle, tabId = this.activeTab) {
@@ -528,11 +562,11 @@
 
     readUrlState() {
       const params = new URLSearchParams(window.location.search);
-      const product = params.get("product");
+      const product = this.resolveProduct(params.get("product"))?.handle || "";
       const query = params.get("q");
       const tab = params.get("tab");
 
-      if (product && this.productMap[product]) {
+      if (product) {
         this.view = "product";
         this.selectedProduct = product;
         this.featuredProduct = product;

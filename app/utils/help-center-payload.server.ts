@@ -6,12 +6,6 @@ import {
   type ContentTypeKey,
 } from "../models/content-types";
 import { mapCategoryTags } from "./category-tags.shared";
-import {
-  HELP_CENTER_CATALOG_METAOBJECT_HANDLE,
-  HELP_CENTER_CATALOG_METAOBJECT_TYPE,
-  type HelpCenterCatalogPayload,
-  type HelpCenterCatalogProduct,
-} from "./help-center-catalog.server";
 import { listMetaobjects, type MetaobjectEntry } from "./metaobjects.server";
 import { listSupportProducts } from "./support-products.server";
 import type { StoreProduct } from "./products.shared";
@@ -25,11 +19,16 @@ import {
 } from "./translations.server";
 
 export interface HelpCenterStorefrontProduct {
+  id: string;
   handle: string;
   title: string;
   description: string;
   imageUrl: string;
   url: string;
+  sku: string;
+  shopifyHandle: string;
+  shopifyProductId: string;
+  shopifyVariantId: string;
 }
 
 export interface HelpCenterStorefrontEntry {
@@ -86,64 +85,8 @@ function stripHtml(value: string): string {
   return value.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 }
 
-function catalogEntryKey(id: string): string {
-  const match = String(id).match(/(\d+)(?:\?.*)?$/);
-  return match?.[1] ?? id;
-}
-
 function languageBase(locale: string): string {
   return locale.toLowerCase().split("-")[0] ?? locale.toLowerCase();
-}
-
-async function readGraphql(response: Response) {
-  const json = (await response.json()) as {
-    data?: Record<string, unknown>;
-    errors?: Array<{ message?: string }>;
-  };
-  if (json.errors?.length) {
-    throw new Error(
-      json.errors.map((error) => error.message).filter(Boolean).join(", "),
-    );
-  }
-  return json;
-}
-
-async function loadCatalogPayload(
-  admin: AdminApiContext,
-): Promise<HelpCenterCatalogPayload | null> {
-  const response = await admin.graphql(
-    `#graphql
-      query SupportCenterHelpCenterCatalogPayload($handle: MetaobjectHandleInput!) {
-        metaobjectByHandle(handle: $handle) {
-          payload: field(key: "payload") {
-            jsonValue
-          }
-        }
-      }`,
-    {
-      variables: {
-        handle: {
-          type: HELP_CENTER_CATALOG_METAOBJECT_TYPE,
-          handle: HELP_CENTER_CATALOG_METAOBJECT_HANDLE,
-        },
-      },
-    },
-  );
-  const json = await readGraphql(response);
-  const payload = (
-    json.data?.metaobjectByHandle as
-      | { payload?: { jsonValue?: unknown } | null }
-      | null
-      | undefined
-  )?.payload?.jsonValue;
-
-  if (!payload || typeof payload !== "object") return null;
-  const record = payload as Partial<HelpCenterCatalogPayload>;
-  return {
-    products: Array.isArray(record.products) ? record.products : [],
-    entries:
-      record.entries && typeof record.entries === "object" ? record.entries : {},
-  };
 }
 
 function productSearchText(
@@ -158,7 +101,7 @@ function productSearchText(
       const product = products.find(
         (item) => item.handle.toLowerCase() === handle.toLowerCase(),
       );
-      return product?.title || handle;
+      return product?.title ?? "";
     })
     .join(" ");
 }
@@ -168,48 +111,25 @@ function replicaProductUrl(handle: string): string {
 }
 
 function toStorefrontProducts(
-  catalogProducts: HelpCenterCatalogProduct[],
   products: StoreProduct[],
   rewriteUrls: boolean,
 ): HelpCenterStorefrontProduct[] {
-  if (catalogProducts.length > 0) {
-    return catalogProducts
-      .filter((item) => item.handle)
-      .map((item) => ({
-        handle: item.handle,
-        title: item.title,
-        description: item.description ?? "",
-        imageUrl: item.imageUrl ?? "",
-        url: rewriteUrls
-          ? replicaProductUrl(item.shopifyHandle || item.handle)
-          : item.url || replicaProductUrl(item.shopifyHandle || item.handle),
-      }));
-  }
-
-  return products.map((product) => ({
-    handle: product.handle,
-    title: product.title,
-    description: (product.description ?? "").replace(/\s+/g, " ").trim().slice(0, 220),
-    imageUrl: product.imageUrl ?? "",
-    url: rewriteUrls
-      ? replicaProductUrl(product.shopifyHandle || product.handle)
-      : product.onlineStoreUrl ||
-        replicaProductUrl(product.shopifyHandle || product.handle),
-  }));
-}
-
-function entryHandles(
-  entry: MetaobjectEntry,
-  products: StoreProduct[],
-  catalogEntries: Record<string, string>,
-): string {
-  const mapped = catalogEntries[catalogEntryKey(entry.id)];
-  if (mapped) return mapped;
-  return resolveStorefrontProductHandles(
-    entry.fields,
-    products,
-    entry.productIds,
-  );
+  return products.map((product) => {
+    const shopifyHandle = product.shopifyHandle ?? "";
+    const fallbackUrl = shopifyHandle ? replicaProductUrl(shopifyHandle) : "";
+    return {
+      id: product.id,
+      handle: product.handle,
+      title: product.title,
+      description: product.description ?? "",
+      imageUrl: product.imageUrl ?? "",
+      url: rewriteUrls ? fallbackUrl : product.onlineStoreUrl || fallbackUrl,
+      sku: product.sku ?? "",
+      shopifyHandle,
+      shopifyProductId: product.shopifyProductId ?? "",
+      shopifyVariantId: product.shopifyVariantId ?? "",
+    };
+  });
 }
 
 function htmlBody(primary: string | undefined, fallback: string | undefined): string {
@@ -221,12 +141,15 @@ function buildEntry(
   contentKey: Exclude<ContentTypeKey, "category">,
   entry: MetaobjectEntry,
   products: StoreProduct[],
-  catalogEntries: Record<string, string>,
 ): HelpCenterStorefrontEntry | null {
   if (!isPublished(entry)) return null;
 
   const type = CONTENT_TYPE_TO_ENTRY[contentKey];
-  const handles = entryHandles(entry, products, catalogEntries);
+  const handles = resolveStorefrontProductHandles(
+    entry.fields,
+    products,
+    entry.productIds,
+  );
   const productText = productSearchText(handles, products);
   const category = entry.fields.category ?? "";
   const sortOrder = Number(entry.fields.sort_order || 0);
@@ -408,9 +331,8 @@ export async function buildHelpCenterStorefrontPayload(
   options?: { rewriteProductUrls?: boolean },
 ): Promise<HelpCenterStorefrontPayload> {
   const rewriteProductUrls = Boolean(options?.rewriteProductUrls);
-  const [products, catalog, categories, ...groupEntries] = await Promise.all([
+  const [products, categories, ...groupEntries] = await Promise.all([
     listSupportProducts(admin),
-    loadCatalogPayload(admin),
     listMetaobjects(admin, getLocalizedContentType("category", "en")),
     ...DASHBOARD_CONTENT_TYPE_KEYS.map((key) =>
       listMetaobjects(admin, getLocalizedContentType(key, "en")),
@@ -422,7 +344,6 @@ export async function buildHelpCenterStorefrontPayload(
     entries: groupEntries[index] ?? [],
   }));
   const localized = await localizeEntries(admin, language, groups, categories);
-  const catalogEntries = catalog?.entries ?? {};
   const entries = localized.groups.flatMap((group) =>
     group.key === "category"
       ? []
@@ -432,7 +353,6 @@ export async function buildHelpCenterStorefrontPayload(
               group.key as Exclude<ContentTypeKey, "category">,
               entry,
               products,
-              catalogEntries,
             ),
           )
           .filter((entry): entry is HelpCenterStorefrontEntry => Boolean(entry)),
@@ -443,7 +363,7 @@ export async function buildHelpCenterStorefrontPayload(
   );
 
   return {
-    products: toStorefrontProducts(catalog?.products ?? [], products, rewriteProductUrls),
+    products: toStorefrontProducts(products, rewriteProductUrls),
     entries,
   };
 }

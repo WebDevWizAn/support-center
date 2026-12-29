@@ -11,7 +11,7 @@ import { loadSupportProductsForContent } from "./support-product-migration.serve
 import {
   entryIncludesProduct,
   productAssociationValue,
-  type ProductCardData,
+  type ManagedProduct,
   type StoreProduct,
 } from "./products.shared";
 
@@ -61,16 +61,13 @@ export async function loadProductContent(
   return { products, groups };
 }
 
-export function toProductCards(
+export function toManagedProducts(
   products: StoreProduct[],
   groups: ContentGroup[],
-): ProductCardData[] {
+): ManagedProduct[] {
   return products
     .map((product) => ({
-      id: product.id,
-      title: product.title,
-      handle: product.handle,
-      imageUrl: product.imageUrl ?? "",
+      ...product,
       contentCount: groups.reduce(
         (sum, group) =>
           sum +

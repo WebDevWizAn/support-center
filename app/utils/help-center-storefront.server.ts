@@ -28,6 +28,11 @@ export const APP_ACCESS_SCOPES = [
 ] as const;
 
 const TEMPLATE_FILENAME = `templates/page.${HELP_CENTER_TEMPLATE_SUFFIX}.json`;
+const APPS_SECTION_FILENAME = "sections/apps.liquid";
+const APPS_SECTION_CUSTOM_CSS = [
+  ".bg-custom {padding: 0;}",
+  ".page-width {max-width: none;padding: 0;}",
+];
 const BLOCK_TYPE_PATTERN =
   /shopify:\/\/apps\/[^"'/\s]+\/blocks\/help-center\/[0-9a-fA-F-]{36}/;
 
@@ -87,6 +92,7 @@ interface ThemeSection {
   disabled?: boolean;
   blocks?: Record<string, { type?: string; settings?: Record<string, unknown> }>;
   block_order?: string[];
+  custom_css?: string[];
   settings?: Record<string, unknown>;
 }
 
@@ -181,6 +187,56 @@ function findHelpCenterBlockType(raw: string): string | null {
   return raw.match(BLOCK_TYPE_PATTERN)?.[0] ?? null;
 }
 
+function normalizeCss(value: string): string {
+  return value.replace(/\s+/g, "").replace(/;}/g, "}");
+}
+
+function hasHelpCenterBlock(section: ThemeSection): boolean {
+  return Object.values(section.blocks ?? {}).some((block) =>
+    (block.type ?? "").includes("/blocks/help-center/"),
+  );
+}
+
+function styleAppsSection(
+  section: ThemeSection,
+  supportsFullWidth: boolean,
+): ThemeSection {
+  const customCss = Array.isArray(section.custom_css) ? section.custom_css : [];
+  const existingCss = normalizeCss(customCss.join(""));
+  const missingCss = APPS_SECTION_CUSTOM_CSS.filter(
+    (rule) => !existingCss.includes(normalizeCss(rule)),
+  );
+  const needsFullWidth = supportsFullWidth && section.settings?.full_width !== true;
+  if (missingCss.length === 0 && !needsFullWidth) return section;
+
+  return {
+    ...section,
+    custom_css: [...customCss, ...missingCss],
+    settings: needsFullWidth
+      ? { ...(section.settings ?? {}), full_width: true }
+      : section.settings,
+  };
+}
+
+function styleHelpCenterAppsSections(
+  template: ThemeJson,
+  supportsFullWidth: boolean,
+): ThemeJson {
+  let changed = false;
+  const sections: Record<string, ThemeSection> = {};
+
+  for (const [id, section] of Object.entries(template.sections ?? {})) {
+    const next =
+      section.type === "apps" && hasHelpCenterBlock(section)
+        ? styleAppsSection(section, supportsFullWidth)
+        : section;
+    if (next !== section) changed = true;
+    sections[id] = next;
+  }
+
+  return changed ? { ...template, sections } : template;
+}
+
 function buildHelpCenterTemplate(blockType: string): ThemeJson {
   return {
     sections: {
@@ -223,15 +279,8 @@ function ensureHelpCenterBlock(
     order: [...(template.order ?? [])],
   };
 
-  for (const section of Object.values(next.sections ?? {})) {
-    const blocks = section.blocks ?? {};
-    if (
-      Object.values(blocks).some((block) =>
-        (block.type ?? "").includes("/blocks/help-center/"),
-      )
-    ) {
-      return template;
-    }
+  if (Object.values(next.sections ?? {}).some(hasHelpCenterBlock)) {
+    return template;
   }
 
   next.sections = next.sections ?? {};
@@ -461,33 +510,47 @@ async function ensureTemplate(
   themeId: string,
   blockType: string,
 ): Promise<void> {
-  const files = await loadThemeFiles(admin, themeId, [TEMPLATE_FILENAME]);
+  const files = await loadThemeFiles(admin, themeId, [
+    TEMPLATE_FILENAME,
+    APPS_SECTION_FILENAME,
+  ]);
   const current = files.find((file) => file.filename === TEMPLATE_FILENAME);
   const raw = current?.body?.content ?? "";
+  const appsSection =
+    files.find((file) => file.filename === APPS_SECTION_FILENAME)?.body
+      ?.content ?? "";
+  const supportsFullWidth = /"id"\s*:\s*"full_width"/.test(appsSection);
 
   if (!raw) {
+    const template = styleHelpCenterAppsSections(
+      buildHelpCenterTemplate(blockType),
+      supportsFullWidth,
+    );
     await upsertThemeFile(
       admin,
       themeId,
       TEMPLATE_FILENAME,
-      `${JSON.stringify(buildHelpCenterTemplate(blockType), null, 2)}\n`,
+      `${JSON.stringify(template, null, 2)}\n`,
     );
     return;
   }
 
   const parsed = parseThemeJson(raw);
-  if (templateHasHelpCenterBlock(raw, parsed)) {
-    return;
-  }
+  const hasBlock = templateHasHelpCenterBlock(raw, parsed);
   if (!parsed) {
+    if (hasBlock) return;
     throw new Error("help_center_template_unreadable");
   }
+
+  const withBlock = hasBlock ? parsed : ensureHelpCenterBlock(parsed, blockType);
+  const template = styleHelpCenterAppsSections(withBlock, supportsFullWidth);
+  if (template === parsed) return;
 
   await upsertThemeFile(
     admin,
     themeId,
     TEMPLATE_FILENAME,
-    `${JSON.stringify(ensureHelpCenterBlock(parsed, blockType), null, 2)}\n`,
+    `${JSON.stringify(template, null, 2)}\n`,
   );
 }
 

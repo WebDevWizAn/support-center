@@ -1,13 +1,9 @@
 import type { AdminApiContext } from "@shopify/shopify-app-react-router/server";
 import type { ContentGroup } from "./product-content.server";
 import {
-  entryIncludesProduct,
-  parseProductHandles,
-  productAssociationValue,
   resolveStorefrontProductHandles,
   type StoreProduct,
 } from "./products.shared";
-import type { MetaobjectEntry } from "./metaobjects.server";
 
 export const HELP_CENTER_PRODUCTS_METAFIELD_KEY = "help_center_products";
 export const HELP_CENTER_CATALOG_METAOBJECT_TYPE = "$app:help_center_catalog";
@@ -46,30 +42,10 @@ function catalogEntryKey(id: string): string {
   return match?.[1] ?? id;
 }
 
-function entryHasProduct(
-  entry: MetaobjectEntry,
-  product: StoreProduct,
-  products: StoreProduct[],
-): boolean {
-  if (entryIncludesProduct(productAssociationValue(entry.fields), product)) {
-    return true;
-  }
-
-  return parseProductHandles(
-    resolveStorefrontProductHandles(entry.fields, products, entry.productIds),
-  ).includes(product.handle);
-}
-
 export function buildHelpCenterCatalog(
   products: StoreProduct[],
-  groups: ContentGroup[],
 ): HelpCenterCatalogProduct[] {
   return products
-    .filter((product) =>
-      groups.some((group) =>
-        group.entries.some((entry) => entryHasProduct(entry, product, products)),
-      ),
-    )
     .map((product) => ({
       handle: product.handle,
       title: product.title,
@@ -105,7 +81,7 @@ export function buildHelpCenterCatalogPayload(
   }
 
   return {
-    products: buildHelpCenterCatalog(products, groups),
+    products: buildHelpCenterCatalog(products),
     entries,
   };
 }

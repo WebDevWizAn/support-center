@@ -93,6 +93,27 @@ export function siteLanguageForShop(
   return getSiteByShop(shop)?.language ?? "en";
 }
 
+const DEV_SITE: HelpCenterSite = {
+  id: "dev",
+  name: "Development",
+  shop: DEV_CONTENT_SHOP,
+  domain: DEV_CONTENT_SHOP,
+  language: "en",
+  role: "content",
+};
+
+export function managedSites(currentShop: string | null | undefined): HelpCenterSite[] {
+  return normalizeShopDomain(currentShop) === DEV_CONTENT_SHOP
+    ? [DEV_SITE, ...HELP_CENTER_SITES]
+    : HELP_CENTER_SITES;
+}
+
+export function appInstallUrl(shop: string, clientId: string): string {
+  const store = normalizeShopDomain(shop).replace(/\.myshopify\.com$/, "");
+  if (!store || !clientId) return "";
+  return `https://admin.shopify.com/store/${encodeURIComponent(store)}/oauth/install?client_id=${encodeURIComponent(clientId)}`;
+}
+
 export function replicaSites(): HelpCenterSite[] {
   return HELP_CENTER_SITES.filter((site) => site.role === "replica");
 }

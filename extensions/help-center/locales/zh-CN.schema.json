@@ -23,9 +23,8 @@
       "jump_order_label": { "label": "订单追踪锚点文字" },
       "order_tracking_url": { "label": "订单追踪链接" },
       "products_header": { "content": "产品" },
-      "products": { "label": "支持产品" },
       "products_info": {
-        "content": "选择要在支持中心首页展示的产品。留空则自动显示所有已关联支持内容的产品。"
+        "content": "支持中心首页只展示应用「产品管理」中的产品。"
       },
       "contact_header": { "content": "联系我们" },
       "show_contact": { "label": "显示联系我们" },

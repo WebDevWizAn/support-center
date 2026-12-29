@@ -32,12 +32,14 @@ export interface ShopifyCatalogProduct {
   variants: ShopifyCatalogVariant[];
 }
 
-export interface ProductCardData {
-  id: string;
-  title: string;
-  handle: string;
-  imageUrl: string;
+export interface ManagedProduct extends StoreProduct {
   contentCount: number;
+}
+
+export interface ProductActionResult {
+  ok: boolean;
+  intent: string;
+  message: string;
 }
 
 export function getProductNumericId(id: string): string {
@@ -256,14 +258,6 @@ export function resolveStorefrontProductHandles(
     if (seen.has(key)) continue;
     seen.add(key);
     handles.push(product.handle);
-  }
-
-  for (const token of resolved.unmatched) {
-    if (!token || isProductGid(token) || /^\d+$/.test(token)) continue;
-    const key = token.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    handles.push(token);
   }
 
   return formatProductHandles(handles);

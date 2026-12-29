@@ -3,15 +3,22 @@ import type {
   HeadersFunction,
   LoaderFunctionArgs,
 } from "react-router";
-import { useFetcher, useLoaderData, useNavigate } from "react-router";
+import { useFetcher, useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
 import { getSessionLocale } from "../i18n/index.server";
-import ProductCardGrid from "../components/ProductCardGrid";
+import { createTranslator } from "../i18n/translator";
+import ProductManager from "../components/ProductManager";
 import {
   loadProductContent,
-  toProductCards,
+  toManagedProducts,
 } from "../utils/product-content.server";
+import {
+  createSupportProduct,
+  deleteSupportProduct,
+  updateSupportProduct,
+} from "../utils/support-products.server";
+import type { ProductActionResult } from "../utils/products.shared";
 import {
   ensureHelpCenterStorefront,
   STOREFRONT_SETUP_SCOPES,
@@ -40,7 +47,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       siteName: site?.name ?? session.shop,
       siteLanguage: site?.language ?? "en",
       totalEntries: 0,
-      productCards: [],
+      products: [],
       storefront,
       proxyReady,
       locale,
@@ -61,7 +68,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     siteName: site?.name ?? "United States",
     siteLanguage: site?.language ?? "en",
     totalEntries,
-    productCards: toProductCards(products, groups),
+    products: toManagedProducts(products, groups),
     storefront,
     proxyReady,
     locale,
@@ -69,9 +76,45 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { admin, session, scopes } = await authenticate.admin(request);
+  const { admin, session, scopes, redirect } = await authenticate.admin(request);
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
+
+  if (intent === "create" || intent === "update" || intent === "delete") {
+    if (!isContentShop(session.shop)) {
+      throw redirect("/app");
+    }
+    const locale = getSessionLocale(session, request);
+    const t = createTranslator(locale);
+    const result = (ok: boolean, message: string): ProductActionResult => ({
+      ok,
+      intent,
+      message,
+    });
+
+    try {
+      let message: string;
+      if (intent === "create") {
+        await createSupportProduct(admin, form, t);
+        message = t("productAdmin.created");
+      } else if (intent === "update") {
+        await updateSupportProduct(admin, form, t);
+        message = t("productAdmin.updated");
+      } else {
+        await deleteSupportProduct(admin, form, t);
+        message = t("productAdmin.deleted");
+      }
+      await loadProductContent(admin, locale);
+      return result(true, message);
+    } catch (error) {
+      return result(
+        false,
+        error instanceof Error && error.message
+          ? error.message
+          : t("messages.somethingWrong"),
+      );
+    }
+  }
 
   if (intent === "grant-storefront-scopes") {
     await scopes.request([...STOREFRONT_SETUP_SCOPES]);
@@ -91,61 +134,25 @@ export default function Dashboard() {
     siteName,
     siteLanguage,
     totalEntries,
-    productCards,
+    products,
     storefront,
     proxyReady,
   } = useLoaderData<typeof loader>();
   const { t } = useI18n();
-  const navigate = useNavigate();
   const fetcher = useFetcher<typeof action>();
-  const setup = fetcher.data?.storefront ?? storefront;
-  const proxyGranted = fetcher.data?.proxyReady ?? proxyReady;
+  const setupData =
+    fetcher.data && "storefront" in fetcher.data ? fetcher.data : undefined;
+  const setup = setupData?.storefront ?? storefront;
+  const proxyGranted = setupData?.proxyReady ?? proxyReady;
   const busy = fetcher.state !== "idle";
 
   return (
-    <s-page heading={t("dashboard.title")} inlineSize="large">
+    <s-page
+      heading={contentShop ? t("productAdmin.title") : t("dashboard.title")}
+      inlineSize="large"
+    >
       {contentShop ? (
-        <>
-          <s-section heading={t("products.dashboardHeading")}>
-            <s-stack gap="base">
-              <s-paragraph>{t("products.intro")}</s-paragraph>
-              <s-text tone="neutral">
-                {t("dashboard.totalEntries", { count: totalEntries })}
-              </s-text>
-              <s-button variant="primary" onClick={() => navigate("/app/products")}>
-                {t("productAdmin.open")}
-              </s-button>
-              <ProductCardGrid products={productCards} />
-            </s-stack>
-          </s-section>
-
-          <s-section heading={t("zendeskImport.title")}>
-            <s-stack gap="base">
-              <s-paragraph>{t("zendeskImport.dashboardBody")}</s-paragraph>
-              <s-button variant="primary" onClick={() => navigate("/app/import")}>
-                {t("zendeskImport.open")}
-              </s-button>
-            </s-stack>
-          </s-section>
-
-          <s-section heading={t("nav.translations")}>
-            <s-stack gap="base">
-              <s-paragraph>{t("translations.dashboardBody")}</s-paragraph>
-              <s-button variant="primary" onClick={() => navigate("/app/translations")}>
-                {t("translations.open")}
-              </s-button>
-            </s-stack>
-          </s-section>
-
-          <s-section heading={t("sites.title")}>
-            <s-stack gap="base">
-              <s-paragraph>{t("sites.dashboardBody")}</s-paragraph>
-              <s-button variant="primary" onClick={() => navigate("/app/sites")}>
-                {t("sites.open")}
-              </s-button>
-            </s-stack>
-          </s-section>
-        </>
+        <ProductManager products={products} totalEntries={totalEntries} />
       ) : (
         <s-section heading={t("sites.replicaHeading")}>
           <s-stack gap="base">
