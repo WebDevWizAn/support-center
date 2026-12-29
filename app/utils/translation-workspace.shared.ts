@@ -50,8 +50,8 @@ export function resolveTranslationStatus(
   ).length;
 
   if (translatedCount === 0) return "untranslated";
-  if (translatedCount < required.length) return "partial";
   if (outdatedKeys.length > 0) return "outdated";
+  if (translatedCount < required.length) return "partial";
   return "translated";
 }
 

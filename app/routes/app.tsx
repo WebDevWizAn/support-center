@@ -28,9 +28,6 @@ function AppNav({ contentShop }: { contentShop: boolean }) {
         {contentShop ? t("nav.products") : t("nav.dashboard")}
       </s-link>
       {contentShop ? (
-        <s-link href="/app/categories">{t("nav.categories")}</s-link>
-      ) : null}
-      {contentShop ? (
         <s-link href="/app/translations">{t("nav.translations")}</s-link>
       ) : null}
       {contentShop ? <s-link href="/app/import">{t("nav.import")}</s-link> : null}

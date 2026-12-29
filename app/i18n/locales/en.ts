@@ -258,6 +258,7 @@ export const en: MessageTree = {
   },
   productAdmin: {
     title: "Product management",
+    tabProducts: "Products",
     open: "Manage products",
     backToDashboard: "Back to dashboard",
     intro: "These products live in the app and are stored as metaobjects. Shopify products are only used as an import source.",
@@ -331,7 +332,7 @@ export const en: MessageTree = {
     resourceHeading: "{{language}} resources",
     columnResource: "Resource",
     columnTranslated: "Translated",
-    columnOutdated: "Outdated",
+    columnOutdated: "Pending update",
     columnTotal: "Total",
     languageHeading: "Translate into {{language}}",
     languageIntro:
@@ -348,7 +349,7 @@ export const en: MessageTree = {
     columnProduct: "Product",
     columnStatus: "Status",
     translate: "Translate",
-    outdated: "Outdated",
+    outdated: "Pending update",
     partial: "Partially translated",
     backToList: "Back to list",
     sidebarHeading: "Metaobjects",

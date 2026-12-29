@@ -9,6 +9,7 @@ import { authenticate } from "../shopify.server";
 import { getSessionLocale } from "../i18n/index.server";
 import { createTranslator } from "../i18n/translator";
 import ProductManager from "../components/ProductManager";
+import ProductAdminTabs from "../components/ProductAdminTabs";
 import {
   loadProductContent,
   toManagedProducts,
@@ -152,7 +153,10 @@ export default function Dashboard() {
       inlineSize="large"
     >
       {contentShop ? (
-        <ProductManager products={products} totalEntries={totalEntries} />
+        <>
+          <ProductAdminTabs active="products" />
+          <ProductManager products={products} totalEntries={totalEntries} />
+        </>
       ) : (
         <s-section heading={t("sites.replicaHeading")}>
           <s-stack gap="base">

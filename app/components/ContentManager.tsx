@@ -25,6 +25,7 @@ import { useI18n } from "../i18n/use-i18n";
 import CategorySelectField from "./CategorySelectField";
 import RichTextEditor from "./RichTextEditor";
 import ConfirmDeleteModal from "./ConfirmDeleteModal";
+import ProductAdminTabs from "./ProductAdminTabs";
 import "./ContentManager.css";
 
 interface ContentManagerProps {
@@ -939,12 +940,21 @@ export default function ContentManager({
   return (
     <>
     <s-page
-      heading={isContentTab ? t("nav.content") : config.heading}
+      heading={
+        isContentTab
+          ? t("nav.content")
+          : contentKey === "category"
+            ? t("productAdmin.title")
+            : config.heading
+      }
       inlineSize="large"
     >
-      <s-link slot="breadcrumb-actions" href="/app">
-        {t("productAdmin.title")}
-      </s-link>
+      {contentKey === "category" ? null : (
+        <s-link slot="breadcrumb-actions" href="/app">
+          {t("productAdmin.title")}
+        </s-link>
+      )}
+      {contentKey === "category" ? <ProductAdminTabs active="categories" /> : null}
 
       {presetProduct ? (
         <s-box
@@ -968,19 +978,6 @@ export default function ContentManager({
           </s-stack>
         </s-box>
       ) : null}
-
-      <s-box paddingBlock="small">
-        <s-button
-          onClick={() => {
-            const params = new URLSearchParams();
-            params.set("type", contentKey);
-            if (presetProduct) params.set("product", presetProduct);
-            navigate(`/app/translations?${params.toString()}`);
-          }}
-        >
-          {t("translations.localize")}
-        </s-button>
-      </s-box>
 
       {isContentTab ? (
         <s-box paddingBlock="small">

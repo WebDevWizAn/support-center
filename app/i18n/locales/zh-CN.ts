@@ -257,6 +257,7 @@ export const zhCN: MessageTree = {
   },
   productAdmin: {
     title: "产品管理",
+    tabProducts: "产品",
     open: "管理产品",
     backToDashboard: "返回仪表盘",
     intro: "这些产品由应用独立管理，并存储在元对象中。Shopify 产品只作为导入来源。",
@@ -330,7 +331,7 @@ export const zhCN: MessageTree = {
     resourceHeading: "{{language}} 的资源",
     columnResource: "资源",
     columnTranslated: "已翻译",
-    columnOutdated: "需更新",
+    columnOutdated: "待更新",
     columnTotal: "总数",
     languageHeading: "翻译为 {{language}}",
     languageIntro:
@@ -347,7 +348,7 @@ export const zhCN: MessageTree = {
     columnProduct: "产品",
     columnStatus: "状态",
     translate: "翻译",
-    outdated: "需更新",
+    outdated: "待更新",
     partial: "部分翻译",
     backToList: "返回列表",
     sidebarHeading: "元对象",
