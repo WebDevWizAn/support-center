@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
@@ -23,6 +23,9 @@ import {
 } from "../utils/sites.server";
 import { APP_PROXY_SCOPE, normalizeShopDomain } from "../utils/sites.shared";
 import { useI18n } from "../i18n/use-i18n";
+import InstallAppModal, {
+  INSTALL_APP_MODAL_ID,
+} from "../components/InstallAppModal";
 
 function hasAppProxyScope(scope: string | undefined): boolean {
   return (scope ?? "")
@@ -36,6 +39,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return {
     ...(await loadSiteManagementSnapshot(admin, session.shop)),
     proxyReady: hasAppProxyScope(session.scope),
+    clientId: process.env.SHOPIFY_API_KEY ?? "",
   };
 };
 
@@ -119,6 +123,7 @@ export default function SitesPage() {
   const busy = fetcher.state !== "idle";
   const navigate = useNavigate();
   const awaitingInstall = useRef(false);
+  const [installSite, setInstallSite] = useState("");
   const pendingIntent = busy ? String(fetcher.formData?.get("intent") ?? "") : "";
   const pendingSiteId = busy ? String(fetcher.formData?.get("siteId") ?? "") : "";
 
@@ -235,11 +240,10 @@ export default function SitesPage() {
           <s-table-body>
             {snapshot.sites.map((site) => {
               const storefrontStatus = site.storefront?.status ?? null;
-              const canInstallApp =
-                Boolean(site.installUrl) &&
-                (!site.installed ||
-                  storefrontStatus === null ||
-                  storefrontStatus === "needs_scopes");
+              const canReauthorize =
+                site.installed &&
+                Boolean(site.appUrl) &&
+                (storefrontStatus === null || storefrontStatus === "needs_scopes");
               const installingPage =
                 pendingIntent === "install-page" && pendingSiteId === site.id;
               return (
@@ -288,17 +292,30 @@ export default function SitesPage() {
                   </s-table-cell>
                   <s-table-cell>
                     <s-stack direction="inline" gap="small-200" alignItems="center">
-                      <s-button
-                        variant="secondary"
-                        href={canInstallApp ? site.installUrl : undefined}
-                        target="_blank"
-                        disabled={!canInstallApp}
-                        onClick={() => {
-                          if (canInstallApp) awaitingInstall.current = true;
-                        }}
-                      >
-                        {t("sites.installApp")}
-                      </s-button>
+                      {site.installed ? (
+                        <s-button
+                          variant="secondary"
+                          href={canReauthorize ? site.appUrl : undefined}
+                          target="_blank"
+                          disabled={!canReauthorize}
+                          onClick={() => {
+                            if (canReauthorize) awaitingInstall.current = true;
+                          }}
+                        >
+                          {canReauthorize
+                            ? t("sites.reauthorizeApp")
+                            : t("sites.installApp")}
+                        </s-button>
+                      ) : (
+                        <s-button
+                          variant="secondary"
+                          commandFor={INSTALL_APP_MODAL_ID}
+                          command="--show"
+                          onClick={() => setInstallSite(site.name)}
+                        >
+                          {t("sites.installApp")}
+                        </s-button>
+                      )}
                       <s-button
                         variant="secondary"
                         loading={installingPage}
@@ -336,6 +353,13 @@ export default function SitesPage() {
           </s-button>
         </s-stack>
       </s-section>
+      <InstallAppModal
+        siteName={installSite}
+        clientId={snapshot.clientId}
+        onOpen={() => {
+          awaitingInstall.current = true;
+        }}
+      />
     </s-page>
   );
 }

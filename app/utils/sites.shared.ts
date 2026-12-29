@@ -108,10 +108,58 @@ export function managedSites(currentShop: string | null | undefined): HelpCenter
     : HELP_CENTER_SITES;
 }
 
-export function appInstallUrl(shop: string, clientId: string): string {
+export const CUSTOM_INSTALL_LINK_PAGE =
+  "https://partners.shopify.com/org/129927087/org_apps/392087896065/distribution";
+
+export function siteAppUrl(shop: string, clientId: string): string {
   const store = normalizeShopDomain(shop).replace(/\.myshopify\.com$/, "");
   if (!store || !clientId) return "";
-  return `https://admin.shopify.com/store/${encodeURIComponent(store)}/oauth/install?client_id=${encodeURIComponent(clientId)}`;
+  return `https://admin.shopify.com/store/${encodeURIComponent(store)}/apps/${encodeURIComponent(clientId)}`;
+}
+
+export type CustomInstallLink =
+  | { status: "valid"; url: string; expiresAt: number }
+  | { status: "empty" | "invalid" | "expired" };
+
+export function parseCustomInstallLink(
+  value: string,
+  clientId: string,
+  now = Date.now(),
+): CustomInstallLink {
+  const input = value.trim();
+  if (!input) return { status: "empty" };
+  try {
+    const url = new URL(input);
+    if (
+      url.protocol !== "https:" ||
+      url.hostname !== "admin.shopify.com" ||
+      !/^(\/store\/[^/]+)?\/oauth\/install_custom_app$/.test(url.pathname) ||
+      url.searchParams.get("client_id") !== clientId
+    ) {
+      return { status: "invalid" };
+    }
+    const [payload = "", digest = ""] = (
+      url.searchParams.get("signature") ?? ""
+    ).split("--");
+    if (!payload || !digest) return { status: "invalid" };
+    const data = JSON.parse(atob(payload)) as {
+      client_id?: string;
+      purpose?: string;
+      expires_at?: number;
+    };
+    if (
+      data.client_id !== clientId ||
+      data.purpose !== "custom_app" ||
+      typeof data.expires_at !== "number"
+    ) {
+      return { status: "invalid" };
+    }
+    const expiresAt = data.expires_at * 1000;
+    if (expiresAt <= now) return { status: "expired" };
+    return { status: "valid", url: url.toString(), expiresAt };
+  } catch {
+    return { status: "invalid" };
+  }
 }
 
 export function replicaSites(): HelpCenterSite[] {

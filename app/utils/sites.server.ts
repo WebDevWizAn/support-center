@@ -8,7 +8,7 @@ import {
 } from "./help-center-storefront.server";
 import { listInstalledShops } from "./installed-shops.server";
 import {
-  appInstallUrl,
+  siteAppUrl,
   HELP_CENTER_SITES,
   isContentShop,
   managedSites,
@@ -27,7 +27,7 @@ export interface SiteStatus {
   language: SiteLanguage;
   role: SiteRole;
   installed: boolean;
-  installUrl: string;
+  appUrl: string;
   storefront: HelpCenterStorefrontResult | null;
   error: string | null;
 }
@@ -62,7 +62,7 @@ async function inspectSite(
 ): Promise<SiteStatus> {
   const base = {
     ...site,
-    installUrl: appInstallUrl(site.shop, process.env.SHOPIFY_API_KEY ?? ""),
+    appUrl: siteAppUrl(site.shop, process.env.SHOPIFY_API_KEY ?? ""),
   };
   const installed = installedShops.has(site.shop);
   if (!installed) {

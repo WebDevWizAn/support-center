@@ -475,7 +475,18 @@ export const en: MessageTree = {
     installPage: "Install page",
     refresh: "Refresh status",
     installHint:
-      "Install app opens that site's Shopify install page in a new window. Refresh the status here when you're done. Install page creates the Help Center template and page for that site.",
+      "Install app uses the custom install link generated in the Shopify Partner Dashboard. Refresh the status here when you're done. Install page creates the Help Center template and page for that site.",
+    reauthorizeApp: "Reauthorize",
+    installAppHeading: "Install app on {{site}}",
+    installLinkIntro:
+      "This app uses custom distribution. Paste the install link from the Partner Dashboard, then choose the {{site}} store after opening it.",
+    installLinkManage: "Get or refresh the install link in the Partner Dashboard",
+    installLinkLabel: "Custom install link",
+    installLinkInvalid: "Paste the custom install link for this app.",
+    installLinkExpired:
+      "This install link has expired. Refresh it in the Partner Dashboard and paste it again.",
+    installLinkValid: "Valid until {{time}}",
+    installLinkOpen: "Open install link",
     pageInstalled: "The Help Center page is installed on {{site}}.",
     pageNeedsApp: "Install the app on {{site}} first.",
     pageNeedsScopes:

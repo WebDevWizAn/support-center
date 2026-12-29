@@ -474,7 +474,17 @@ export const zhCN: MessageTree = {
     installPage: "安装页面",
     refresh: "刷新状态",
     installHint:
-      "安装 APP 会在新窗口打开该站点的 Shopify 安装页，完成后回到这里刷新状态。安装页面会为该站点创建帮助中心模板和页面。",
+      "安装 APP 需要使用 Shopify 合作伙伴后台生成的自定义安装链接，完成后回到这里刷新状态。安装页面会为该站点创建帮助中心模板和页面。",
+    reauthorizeApp: "重新授权",
+    installAppHeading: "在 {{site}} 安装 APP",
+    installLinkIntro:
+      "此应用使用自定义分发。请粘贴合作伙伴后台生成的安装链接，打开后选择 {{site}} 对应的商店。",
+    installLinkManage: "前往合作伙伴后台获取或刷新安装链接",
+    installLinkLabel: "自定义安装链接",
+    installLinkInvalid: "请粘贴此应用的自定义安装链接。",
+    installLinkExpired: "安装链接已过期，请在合作伙伴后台刷新后重新粘贴。",
+    installLinkValid: "有效期至 {{time}}",
+    installLinkOpen: "打开安装链接",
     pageInstalled: "{{site}} 的帮助中心页面已安装。",
     pageNeedsApp: "请先在 {{site}} 安装 APP。",
     pageNeedsScopes: "{{site}} 缺少主题或页面权限，请重新授权 APP。",
