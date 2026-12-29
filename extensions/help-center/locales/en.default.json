@@ -66,7 +66,9 @@
     "default_contact_heading": "Contact Us",
     "default_search_placeholder": "Type your question, e.g. How to replace the blade",
     "default_popular_label": "Popular:",
+    "default_popular_items": "Product Manuals\nFAQs\nWarranty Policy\nFirmware Update\nDriver Download",
     "default_order_tracking": "order tracking",
-    "default_empty_text": "No matching content found."
+    "default_empty_text": "No matching content found.",
+    "default_contact_cards": "Online Chat | Open the Lymow Help Center | javascript:zE('messenger', 'open')\nPhone Support | Call +1 (888) 873-9172 | tel:+18888739172 | US hotline · Mon–Fri, 7 AM–4 PM (PST)\nPre-Sale Support | Email service@lymow.com | mailto:service@lymow.com\nAfter-Sale Support | Email support@lymow.com | mailto:support@lymow.com\nMarketing Collaboration | Email info@lymow.com | mailto:info@lymow.com\nDistributor Collaboration | Email sales@lymow.com | mailto:sales@lymow.com"
   }
 }

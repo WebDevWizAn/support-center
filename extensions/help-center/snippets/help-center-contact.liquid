@@ -4,14 +4,27 @@
   @param {string} [contact_heading]
   @param {string} [contact_cards]
 {% enddoc %}
+{% capture default_contact_cards_en %}Online Chat | Open the Lymow Help Center | javascript:zE('messenger', 'open')
+Phone Support | Call +1 (888) 873-9172 | tel:+18888739172 | US hotline · Mon–Fri, 7 AM–4 PM (PST)
+Pre-Sale Support | Email service@lymow.com | mailto:service@lymow.com
+After-Sale Support | Email support@lymow.com | mailto:support@lymow.com
+Marketing Collaboration | Email info@lymow.com | mailto:info@lymow.com
+Distributor Collaboration | Email sales@lymow.com | mailto:sales@lymow.com{% endcapture %}
 {% liquid
   if show_contact == nil
     assign show_contact = true
   endif
 
-  assign contact_heading = contact_heading | default: ''
-  if contact_heading == blank
+  assign contact_heading = contact_heading | default: '' | strip
+  if contact_heading == blank or contact_heading == 'Contact Us'
     assign contact_heading = 'help_center.default_contact_heading' | t
+  endif
+
+  assign contact_cards = contact_cards | default: '' | strip
+  assign contact_cards_key = contact_cards | newline_to_br | replace: '<br />', '|' | replace: '<br/>', '|' | replace: '<br>', '|'
+  assign default_contact_cards_key = default_contact_cards_en | strip | newline_to_br | replace: '<br />', '|' | replace: '<br/>', '|' | replace: '<br>', '|'
+  if contact_cards == blank or contact_cards_key == default_contact_cards_key
+    assign contact_cards = 'help_center.default_contact_cards' | t
   endif
 
   assign contact_lines = contact_cards | default: '' | newline_to_br | split: '<br />'

@@ -4,13 +4,13 @@
   @param {string} [no_products_text]
 {% enddoc %}
 {% liquid
-  assign product_support_heading = product_support_heading | default: ''
-  if product_support_heading == blank
+  assign product_support_heading = product_support_heading | default: '' | strip
+  if product_support_heading == blank or product_support_heading == 'Product Support'
     assign product_support_heading = 'help_center.default_product_support_heading' | t
   endif
 
-  assign no_products_text = no_products_text | default: ''
-  if no_products_text == blank
+  assign no_products_text = no_products_text | default: '' | strip
+  if no_products_text == blank or no_products_text == 'No support products found.'
     assign no_products_text = 'help_center.no_support_products' | t
   endif
 %}

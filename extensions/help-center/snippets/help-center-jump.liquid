@@ -17,18 +17,18 @@
     assign show_contact = true
   endif
 
-  assign jump_product_label = jump_product_label | default: product_support_heading
-  if jump_product_label == blank
+  assign jump_product_label = jump_product_label | default: product_support_heading | strip
+  if jump_product_label == blank or jump_product_label == 'Product Support'
     assign jump_product_label = 'help_center.default_product_support_heading' | t
   endif
 
-  assign jump_contact_label = jump_contact_label | default: contact_heading
-  if jump_contact_label == blank
+  assign jump_contact_label = jump_contact_label | default: contact_heading | strip
+  if jump_contact_label == blank or jump_contact_label == 'Contact Us'
     assign jump_contact_label = 'help_center.default_contact_heading' | t
   endif
 
-  assign jump_order_label = jump_order_label | default: ''
-  if jump_order_label == blank
+  assign jump_order_label = jump_order_label | default: '' | strip
+  if jump_order_label == blank or jump_order_label == 'order tracking'
     assign jump_order_label = 'help_center.default_order_tracking' | t
   endif
 

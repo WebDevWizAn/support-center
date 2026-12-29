@@ -8,30 +8,42 @@
   @param {string} [popular_items]
   @param {boolean} [show_popular]
 {% enddoc %}
+{% capture default_popular_items_en %}Product Manuals
+FAQs
+Warranty Policy
+Firmware Update
+Driver Download{% endcapture %}
 {% liquid
-  assign heading = heading | default: ''
-  if heading == blank
+  assign heading = heading | default: '' | strip
+  if heading == blank or heading == 'How can we help you?'
     assign heading = 'help_center.default_heading' | t
   endif
 
-  assign subheading = subheading | default: ''
-  if subheading == blank
+  assign subheading = subheading | default: '' | strip
+  if subheading == blank or subheading == 'Find guides, book service, and get answers — all in one place.'
     assign subheading = 'help_center.default_subheading' | t
   endif
 
-  assign search_placeholder = search_placeholder | default: ''
-  if search_placeholder == blank
+  assign search_placeholder = search_placeholder | default: '' | strip
+  if search_placeholder == blank or search_placeholder == 'Type your question, e.g. How to replace the blade'
     assign search_placeholder = 'help_center.default_search_placeholder' | t
   endif
 
-  assign search_button_text = search_button_text | default: ''
-  if search_button_text == blank
+  assign search_button_text = search_button_text | default: '' | strip
+  if search_button_text == blank or search_button_text == 'Search'
     assign search_button_text = 'help_center.search_label' | t
   endif
 
-  assign popular_label = popular_label | default: ''
-  if popular_label == blank
+  assign popular_label = popular_label | default: '' | strip
+  if popular_label == blank or popular_label == 'Popular:'
     assign popular_label = 'help_center.default_popular_label' | t
+  endif
+
+  assign popular_items = popular_items | default: '' | strip
+  assign popular_items_key = popular_items | newline_to_br | replace: '<br />', '|' | replace: '<br/>', '|' | replace: '<br>', '|'
+  assign default_popular_items_key = default_popular_items_en | strip | newline_to_br | replace: '<br />', '|' | replace: '<br/>', '|' | replace: '<br>', '|'
+  if popular_items == blank or popular_items_key == default_popular_items_key
+    assign popular_items = 'help_center.default_popular_items' | t
   endif
 
   if show_popular == nil
