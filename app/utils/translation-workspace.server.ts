@@ -120,7 +120,6 @@ export async function loadTranslationOverview(
       base: languageBase(language.code),
       label: language.label,
       available: language.available,
-      published: language.published,
       translated: resources.reduce((sum, item) => sum + item.translated, 0),
       outdated: resources.reduce((sum, item) => sum + item.outdated, 0),
       total: resources.reduce((sum, item) => sum + item.total, 0),
@@ -233,7 +232,6 @@ export async function translationWorkspaceLoader({
     entries: workspaceEntries,
     selectedEntry,
     tagOptions,
-    unpublished: selectedLanguage.available && !selectedLanguage.published,
   };
 }
 

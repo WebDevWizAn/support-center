@@ -62,7 +62,6 @@ export default function TranslationWorkspace({
   entries,
   selectedEntry,
   tagOptions,
-  unpublished,
 }: {
   contentKey: ContentTypeKey;
   config: ContentTypeConfig;
@@ -75,7 +74,6 @@ export default function TranslationWorkspace({
   entries: TranslationWorkspaceEntry[];
   selectedEntry: TranslationWorkspaceEntry | null;
   tagOptions: Array<{ source: string; translated: string }>;
-  unpublished: boolean;
 }) {
   const { t, locale } = useI18n();
   const shopify = useAppBridge();
@@ -361,9 +359,6 @@ export default function TranslationWorkspace({
           </s-section>
           <s-section>
             <s-stack gap="base">
-              {unpublished ? (
-                <s-banner tone="warning">{t("contentManager.localeUnpublished")}</s-banner>
-              ) : null}
               {selectedEntry.outdatedKeys.length > 0 ? (
                 <s-banner tone="warning">{t("translations.outdatedBanner")}</s-banner>
               ) : null}
@@ -527,9 +522,6 @@ export default function TranslationWorkspace({
           <s-paragraph>{t("translations.languageIntro")}</s-paragraph>
           {!selectedLanguage.available ? (
             <s-banner tone="warning">{t("contentManager.localeUnavailable")}</s-banner>
-          ) : null}
-          {unpublished ? (
-            <s-banner tone="warning">{t("contentManager.localeUnpublished")}</s-banner>
           ) : null}
           <s-grid gridTemplateColumns="1fr 1fr 1fr" gap="base">
             <s-select

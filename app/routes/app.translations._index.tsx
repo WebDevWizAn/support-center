@@ -41,20 +41,11 @@ export default function TranslationsIndexPage() {
                 >
                   <s-stack gap="small">
                     <s-heading>{language.label}</s-heading>
-                    <s-stack direction="inline" gap="small">
-                      <s-badge tone={language.available ? "success" : "warning"}>
-                        {language.available
-                          ? t("translations.languageEnabled")
-                          : t("translations.languageMissing")}
-                      </s-badge>
-                      {language.available ? (
-                        <s-badge tone={language.published ? "success" : "warning"}>
-                          {language.published
-                            ? t("translations.languagePublished")
-                            : t("translations.languageUnpublished")}
-                        </s-badge>
-                      ) : null}
-                    </s-stack>
+                    <s-badge tone={language.available ? "success" : "warning"}>
+                      {language.available
+                        ? t("translations.languageEnabled")
+                        : t("translations.languageMissing")}
+                    </s-badge>
                     <s-text>
                       {t("translations.progress", {
                         translated: language.translated,
@@ -80,45 +71,58 @@ export default function TranslationsIndexPage() {
           </div>
         </s-stack>
       </s-section>
-      {languages.map((language) => (
-        <s-section
-          key={`${language.code}-resources`}
-          heading={t("translations.resourceHeading", { language: language.label })}
+      <s-query-container>
+        <s-grid
+          gridTemplateColumns="@container (inline-size > 720px) 1fr 1fr, 1fr"
+          gap="base"
         >
-          <s-table>
-            <s-table-header-row>
-              <s-table-header listSlot="primary">
-                {t("translations.columnResource")}
-              </s-table-header>
-              <s-table-header format="numeric">
-                {t("translations.columnTranslated")}
-              </s-table-header>
-              <s-table-header format="numeric">
-                {t("translations.columnOutdated")}
-              </s-table-header>
-              <s-table-header format="numeric">
-                {t("translations.columnTotal")}
-              </s-table-header>
-            </s-table-header-row>
-            <s-table-body>
-              {language.resources.map((resource) => (
-                <s-table-row key={`${language.code}-${resource.key}`}>
-                  <s-table-cell>
-                    <s-link
-                      href={languageHref(language.code, resource.key)}
-                    >
-                      {resource.heading}
-                    </s-link>
-                  </s-table-cell>
-                  <s-table-cell>{String(resource.translated)}</s-table-cell>
-                  <s-table-cell>{String(resource.outdated)}</s-table-cell>
-                  <s-table-cell>{String(resource.total)}</s-table-cell>
-                </s-table-row>
-              ))}
-            </s-table-body>
-          </s-table>
-        </s-section>
-      ))}
+          {languages.map((language) => (
+            <s-box
+              key={`${language.code}-resources`}
+              padding="base"
+              background="base"
+              border="base"
+              borderRadius="base"
+            >
+              <s-stack gap="base">
+                <s-heading>
+                  {t("translations.resourceHeading", { language: language.label })}
+                </s-heading>
+                <s-table>
+                  <s-table-header-row>
+                    <s-table-header listSlot="primary">
+                      {t("translations.columnResource")}
+                    </s-table-header>
+                    <s-table-header format="numeric">
+                      {t("translations.columnTranslated")}
+                    </s-table-header>
+                    <s-table-header format="numeric">
+                      {t("translations.columnOutdated")}
+                    </s-table-header>
+                    <s-table-header format="numeric">
+                      {t("translations.columnTotal")}
+                    </s-table-header>
+                  </s-table-header-row>
+                  <s-table-body>
+                    {language.resources.map((resource) => (
+                      <s-table-row key={`${language.code}-${resource.key}`}>
+                        <s-table-cell>
+                          <s-link href={languageHref(language.code, resource.key)}>
+                            {resource.heading}
+                          </s-link>
+                        </s-table-cell>
+                        <s-table-cell>{String(resource.translated)}</s-table-cell>
+                        <s-table-cell>{String(resource.outdated)}</s-table-cell>
+                        <s-table-cell>{String(resource.total)}</s-table-cell>
+                      </s-table-row>
+                    ))}
+                  </s-table-body>
+                </s-table>
+              </s-stack>
+            </s-box>
+          ))}
+        </s-grid>
+      </s-query-container>
     </s-page>
   );
 }

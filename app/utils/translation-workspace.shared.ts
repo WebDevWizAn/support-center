@@ -15,7 +15,6 @@ export interface TranslationLanguageCard {
   base: string;
   label: string;
   available: boolean;
-  published: boolean;
   translated: number;
   outdated: number;
   total: number;
