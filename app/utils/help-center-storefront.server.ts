@@ -32,6 +32,7 @@ const APPS_SECTION_FILENAME = "sections/apps.liquid";
 const APPS_SECTION_CUSTOM_CSS = [
   ".bg-custom {padding: 0;}",
   ".page-width {max-width: none;padding: 0;}",
+  ".section {padding: 0;}"
 ];
 const BLOCK_TYPE_PATTERN =
   /shopify:\/\/apps\/[^"'/\s]+\/blocks\/help-center\/[0-9a-fA-F-]{36}/;
